@@ -13,6 +13,9 @@ public interface RepositorioUsuario extends JpaRepository<Usuario, Long> {
     // Buscar usuario por correo (para login y registro)
     Optional<Usuario> findByCorreo(String correo);
 
+    // Comprobar si un correo ya existe antes de registrar (CU 01)
+    boolean existsByCorreo(String correo);
+
     // Buscar usuarios por nombre (o parte del nombre)
     List<Usuario> findByNombreContainingIgnoreCase(String nombre);
 
@@ -25,6 +28,6 @@ public interface RepositorioUsuario extends JpaRepository<Usuario, Long> {
     // Buscar usuarios dentro de un rango de edad (ej: de 18 a 35 años)
     List<Usuario> findByEdadBetween(Integer edadMin, Integer edadMax);
 
-    // Buscar usuarios por rol (ej: "USER", "ADMIN")
+    // Buscar usuarios por rol (ej: "USUARIO", "ADMIN")
     List<Usuario> findByRol(String rol);
 }

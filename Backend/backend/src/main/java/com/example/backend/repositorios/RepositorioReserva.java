@@ -19,6 +19,9 @@ public interface RepositorioReserva extends JpaRepository<Reserva, Long> {
     // Comprobar si un usuario ya está apuntado a un evento concreto (vital para evitar doble reserva)
     Optional<Reserva> findByUsuarioIdAndEventoId(Long usuarioId, Long eventoId);
 
+    // Comprobación rápida booleana de reserva existente
+    boolean existsByUsuarioIdAndEventoId(Long usuarioId, Long eventoId);
+
     // Buscar reservas según su estado (ACTIVA, CANCELADA)
     List<Reserva> findByEstado(String estado);
 }

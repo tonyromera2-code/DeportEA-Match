@@ -3,9 +3,13 @@ package com.example.backend.controladores;
 import com.example.backend.entidades.Valoracion;
 import com.example.backend.servicios.ServicioValoracion;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 @RestController
@@ -55,5 +59,24 @@ public class ControladorValoracion {
     @GetMapping("/puntuacion")
     public List<Valoracion> buscarPorPuntuacion(@RequestParam Integer puntuacion) {
         return servicioValoracion.buscarPorPuntuacion(puntuacion);
+    }
+
+    // --- ENDPOINT AUTENTICADO VALORACIÓN Y DENUNCIA (RF 8, RF 11, RN 6, RN 8, CU 07) ---
+
+    @PostMapping("/emitir")
+    public ResponseEntity<?> emitirValoracion(Authentication auth, @RequestBody Map<String, Object> datos) {
+        try {
+            Long evaluadoId = Long.valueOf(datos.get("evaluadoId").toString());
+            Long eventoId = Long.valueOf(datos.get("eventoId").toString());
+            Integer puntuacion = Integer.valueOf(datos.get("puntuacion").toString());
+            String nota = datos.get("nota") != null ? datos.get("nota").toString() : "";
+            Boolean esDenuncia = datos.get("esDenuncia") != null && Boolean.parseBoolean(datos.get("esDenuncia").toString());
+
+            Valoracion guardada = servicioValoracion.emitirValoracion(
+                    auth.getName(), evaluadoId, eventoId, puntuacion, nota, esDenuncia);
+            return ResponseEntity.status(HttpStatus.CREATED).body(guardada);
+        } catch (RuntimeException e) {
+            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+        }
     }
 }

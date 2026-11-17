@@ -3,9 +3,13 @@ package com.example.backend.controladores;
 import com.example.backend.entidades.Reserva;
 import com.example.backend.servicios.ServicioReserva;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 @RestController
@@ -55,5 +59,27 @@ public class ControladorReserva {
     @GetMapping("/estado")
     public List<Reserva> buscarPorEstado(@RequestParam String estado) {
         return servicioReserva.buscarPorEstado(estado);
+    }
+
+    // --- ENDPOINTS CON REGLAS DE NEGOCIO Y JWT (RF 5, RN 1, RN 2, RN 4, CU 03) ---
+
+    @PostMapping("/inscribir/{eventoId}")
+    public ResponseEntity<?> inscribirse(@PathVariable Long eventoId, Authentication auth) {
+        try {
+            Reserva reserva = servicioReserva.inscribirseAEvento(eventoId, auth.getName());
+            return ResponseEntity.status(HttpStatus.CREATED).body(reserva);
+        } catch (RuntimeException e) {
+            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+        }
+    }
+
+    @PutMapping("/cancelar/{eventoId}")
+    public ResponseEntity<?> cancelarInscripcion(@PathVariable Long eventoId, Authentication auth) {
+        try {
+            Reserva reserva = servicioReserva.cancelarInscripcion(eventoId, auth.getName());
+            return ResponseEntity.ok(reserva);
+        } catch (RuntimeException e) {
+            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+        }
     }
 }

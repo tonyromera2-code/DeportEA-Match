@@ -1,5 +1,6 @@
 package com.example.backend.entidades;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.persistence.*;
 import java.time.LocalDateTime;
 
@@ -17,6 +18,7 @@ public class Usuario {
     @Column(nullable = false, unique = true, length = 150)
     private String correo;
 
+    @JsonProperty(access = JsonProperty.Access.WRITE_ONLY)
     @Column(nullable = false, length = 255)
     private String contrasena;
 
@@ -57,6 +59,7 @@ public class Usuario {
         this.nivelDeportivo = nivelDeportivo;
         this.edad = edad;
         this.rol = rol;
+        this.estadoCuenta = "ACTIVA";
         this.fotoPerfil = fotoPerfil;
         this.fechaRegistro = LocalDateTime.now();
     }
@@ -91,4 +94,7 @@ public class Usuario {
 
     public LocalDateTime getFechaRegistro() { return fechaRegistro; }
     public void setFechaRegistro(LocalDateTime fechaRegistro) { this.fechaRegistro = fechaRegistro; }
+
+    public String getEstadoCuenta() { return estadoCuenta; }
+    public void setEstadoCuenta(String estadoCuenta) { this.estadoCuenta = estadoCuenta; }
 }

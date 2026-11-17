@@ -1,5 +1,6 @@
 package com.example.backend.entidades;
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import jakarta.persistence.*;
 import java.time.LocalDateTime;
 
@@ -30,16 +31,19 @@ public class Valoracion {
     // Usuario que emite la valoración
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "id_evaluador", nullable = false)
+    @JsonIgnoreProperties({"hibernateLazyInitializer", "handler"})
     private Usuario evaluador;
 
     // Usuario que recibe la valoración
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "id_evaluado", nullable = false)
+    @JsonIgnoreProperties({"hibernateLazyInitializer", "handler"})
     private Usuario evaluado;
 
     // Evento en el cual se realiza la valoración
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "id_evento", nullable = false)
+    @JsonIgnoreProperties({"hibernateLazyInitializer", "handler"})
     private Evento evento;
 
     // Constructor vacío obligatorio por JPA
@@ -68,6 +72,9 @@ public class Valoracion {
 
     public LocalDateTime getFechaValoracion() { return fechaValoracion; }
     public void setFechaValoracion(LocalDateTime fechaValoracion) { this.fechaValoracion = fechaValoracion; }
+
+    public Boolean getEsDenuncia() { return esDenuncia; }
+    public void setEsDenuncia(Boolean esDenuncia) { this.esDenuncia = esDenuncia; }
 
     public Usuario getEvaluador() { return evaluador; }
     public void setEvaluador(Usuario evaluador) { this.evaluador = evaluador; }

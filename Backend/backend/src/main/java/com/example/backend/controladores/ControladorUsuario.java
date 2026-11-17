@@ -3,9 +3,12 @@ package com.example.backend.controladores;
 import com.example.backend.entidades.Usuario;
 import com.example.backend.servicios.ServicioUsuario;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 @RestController
@@ -78,5 +81,26 @@ public class ControladorUsuario {
     @GetMapping("/rol")
     public List<Usuario> buscarPorRol(@RequestParam String rol) {
         return servicioUsuario.buscarPorRol(rol);
+    }
+
+
+    // --- 3. ENDPOINTS DE PERFIL Y ESTADÍSTICAS DEL USUARIO AUTENTICADO (JWT) ---
+
+    // GET: Obtener perfil propio (CU 02) -> http://localhost:8080/api/usuarios/perfil
+    @GetMapping("/perfil")
+    public ResponseEntity<?> obtenerMiPerfil(Authentication auth) {
+        return ResponseEntity.ok(servicioUsuario.obtenerPerfilPorCorreo(auth.getName()));
+    }
+
+    // PUT: Actualizar perfil propio y foto LOB (RF 2 / CU 02) -> http://localhost:8080/api/usuarios/perfil
+    @PutMapping("/perfil")
+    public ResponseEntity<?> actualizarPerfil(Authentication auth, @RequestBody Map<String, Object> datos) {
+        return ResponseEntity.ok(servicioUsuario.actualizarPerfil(auth.getName(), datos));
+    }
+
+    // GET: Obtener estadísticas y alertas (RF 9 / RF 10 / CU 08) -> http://localhost:8080/api/usuarios/estadisticas
+    @GetMapping("/estadisticas")
+    public ResponseEntity<?> obtenerEstadisticas(Authentication auth) {
+        return ResponseEntity.ok(servicioUsuario.obtenerEstadisticas(auth.getName()));
     }
 }
