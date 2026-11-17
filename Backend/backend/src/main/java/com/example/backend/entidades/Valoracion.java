@@ -4,7 +4,10 @@ import jakarta.persistence.*;
 import java.time.LocalDateTime;
 
 @Entity
-@Table(name = "valoraciones")
+@Table(
+        name = "valoraciones",
+        uniqueConstraints = @UniqueConstraint(columnNames = {"id_evaluador", "id_evaluado", "id_evento"})
+)
 public class Valoracion {
 
     @Id
@@ -20,6 +23,9 @@ public class Valoracion {
 
     @Column(name = "fecha_valoracion", nullable = false)
     private LocalDateTime fechaValoracion = LocalDateTime.now();
+
+    @Column(name = "es_denuncia")
+    private Boolean esDenuncia = false;
 
     // Usuario que emite la valoración
     @ManyToOne(fetch = FetchType.LAZY)

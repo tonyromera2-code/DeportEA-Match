@@ -41,6 +41,9 @@ public class Usuario {
     @Column(name = "fecha_registro", nullable = false)
     private LocalDateTime fechaRegistro = LocalDateTime.now();
 
+    @Column(name = "estado_cuenta")
+    private String estadoCuenta = "ACTIVA";
+
     // Constructor vacío obligatorio por JPA/Hibernate
     public Usuario() {
     }

@@ -35,6 +35,9 @@ public class Evento {
     @Column(nullable = false, length = 50)
     private String estado; // ACTIVO, COMPLETADO, CANCELADO
 
+    @Column(name = "aviso_cambio")
+    private String avisoCambio;
+
     // Relación Many-to-One: Un evento es organizado por un único usuario
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "id_organizador", nullable = false)
