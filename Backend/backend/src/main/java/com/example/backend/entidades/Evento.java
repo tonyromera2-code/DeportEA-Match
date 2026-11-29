@@ -1,6 +1,5 @@
 package com.example.backend.entidades;
 
-import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import jakarta.persistence.*;
 import java.time.LocalDateTime;
 
@@ -40,9 +39,8 @@ public class Evento {
     private String avisoCambio;
 
     // Relación Many-to-One: Un evento es organizado por un único usuario
-    @ManyToOne(fetch = FetchType.LAZY)
+    @ManyToOne(fetch = FetchType.EAGER)
     @JoinColumn(name = "id_organizador", nullable = false)
-    @JsonIgnoreProperties({"hibernateLazyInitializer", "handler"})
     private Usuario organizador;
 
     // Constructor vacío obligatorio por JPA/Hibernate

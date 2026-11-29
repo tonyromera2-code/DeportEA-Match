@@ -1,0 +1,140 @@
+package com.example.deporteamatchfrontend.network
+
+import com.example.deporteamatchfrontend.data.AuthResponse
+import com.example.deporteamatchfrontend.data.Comentario
+import com.example.deporteamatchfrontend.data.EstadisticasUsuario
+import com.example.deporteamatchfrontend.data.Evento
+import com.example.deporteamatchfrontend.data.Login
+import com.example.deporteamatchfrontend.data.PerfilUsuario
+import com.example.deporteamatchfrontend.data.Registro
+import com.example.deporteamatchfrontend.data.Reserva
+import com.example.deporteamatchfrontend.data.Valoracion
+import okhttp3.OkHttpClient
+import retrofit2.Response
+import retrofit2.Retrofit
+import retrofit2.converter.gson.GsonConverterFactory
+import retrofit2.http.Body
+import retrofit2.http.GET
+import retrofit2.http.Header
+import retrofit2.http.POST
+import retrofit2.http.PUT
+import retrofit2.http.Path
+import retrofit2.http.Query
+
+interface ApiInterface {
+    // --- AUTENTICACIÓN (CU 01) ---
+    @POST("api/auth/registro")
+    suspend fun registrar(@Body request: Registro): Response<AuthResponse>
+
+    @POST("api/auth/login")
+    suspend fun login(@Body request: Login): Response<AuthResponse>
+
+    // --- PERFIL Y ESTADÍSTICAS (CU 02 / CU 08) ---
+    @GET("api/usuarios/perfil")
+    suspend fun obtenerPerfil(@Header("Authorization") token: String): Response<PerfilUsuario>
+
+    @PUT("api/usuarios/perfil")
+    suspend fun actualizarPerfil(
+        @Header("Authorization") token: String,
+        @Body datos: Map<String, @JvmSuppressWildcards Any?>
+    ): Response<PerfilUsuario>
+
+    @GET("api/usuarios/estadisticas")
+    suspend fun obtenerEstadisticas(@Header("Authorization") token: String): Response<EstadisticasUsuario>
+
+    // --- EVENTOS Y MATCHMAKING (CU 03 / CU 04) ---
+    @GET("api/eventos/filtrar")
+    suspend fun filtrarEventos(
+        @Header("Authorization") token: String,
+        @Query("actividad") actividad: String? = null,
+        @Query("ubicacion") ubicacion: String? = null,
+        @Query("nivel") nivel: String? = null,
+        @Query("soloConPlazas") soloConPlazas: Boolean = false
+    ): Response<List<Evento>>
+
+    @GET("api/eventos/organizador/{organizadorId}")
+    suspend fun obtenerEventosOrganizador(
+        @Header("Authorization") token: String,
+        @Path("organizadorId") organizadorId: Long
+    ): Response<List<Evento>>
+
+    @POST("api/eventos/crear")
+    suspend fun crearEvento(
+        @Header("Authorization") token: String,
+        @Body evento: Evento
+    ): Response<Evento>
+
+    @PUT("api/eventos/{id}")
+    suspend fun modificarEvento(
+        @Header("Authorization") token: String,
+        @Path("id") eventoId: Long,
+        @Body evento: Evento
+    ): Response<Evento>
+
+    @PUT("api/eventos/{id}/cancelar")
+    suspend fun cancelarEvento(
+        @Header("Authorization") token: String,
+        @Path("id") eventoId: Long
+    ): Response<Evento>
+
+    // --- RESERVAS (CU 03) ---
+    @GET("api/reservas/usuario/{usuarioId}")
+    suspend fun obtenerReservasUsuario(
+        @Header("Authorization") token: String,
+        @Path("usuarioId") usuarioId: Long
+    ): Response<List<Reserva>>
+
+    @GET("api/reservas/evento/{eventoId}")
+    suspend fun obtenerParticipantesEvento(
+        @Header("Authorization") token: String,
+        @Path("eventoId") eventoId: Long
+    ): Response<List<Reserva>>
+
+    @POST("api/reservas/inscribir/{eventoId}")
+    suspend fun inscribirseEvento(
+        @Header("Authorization") token: String,
+        @Path("eventoId") eventoId: Long
+    ): Response<Reserva>
+
+    @PUT("api/reservas/cancelar/{eventoId}")
+    suspend fun cancelarReserva(
+        @Header("Authorization") token: String,
+        @Path("eventoId") eventoId: Long
+    ): Response<Reserva>
+
+    // --- COMENTARIOS (CU 06) ---
+    @GET("api/comentarios/evento/{eventoId}")
+    suspend fun obtenerComentarios(
+        @Header("Authorization") token: String,
+        @Path("eventoId") eventoId: Long
+    ): Response<List<Comentario>>
+
+    @POST("api/comentarios/evento/{eventoId}")
+    suspend fun publicarComentario(
+        @Header("Authorization") token: String,
+        @Path("eventoId") eventoId: Long,
+        @Body cuerpo: Map<String, String>
+    ): Response<Comentario>
+
+    // --- VALORACIONES Y DENUNCIAS (CU 07) ---
+    @POST("api/valoraciones/emitir")
+    suspend fun emitirValoracion(
+        @Header("Authorization") token: String,
+        @Body valoracion: Valoracion
+    ): Response<Any>
+
+    
+    // CONEXION A LA API
+    companion object {
+
+
+        const val BASE_URL = "http://10.0.2.2:8080/"
+        fun create(): com.example.deporteamatchfrontend.network.ApiInterface {
+            val client = OkHttpClient.Builder().build()
+            val retrofit = Retrofit.Builder().baseUrl(BASE_URL).addConverterFactory(
+                GsonConverterFactory.create()
+            ).client(client).build()
+            return retrofit.create(com.example.deporteamatchfrontend.network.ApiInterface::class.java)
+        }
+    }
+}

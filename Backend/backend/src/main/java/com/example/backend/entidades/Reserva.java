@@ -21,12 +21,12 @@ public class Reserva {
     private LocalDateTime fechaReserva = LocalDateTime.now();
 
     // Relación Many-to-One con Usuario (El usuario que hace la reserva)
-    @ManyToOne(fetch = FetchType.LAZY)
+    @ManyToOne(fetch = FetchType.EAGER)
     @JoinColumn(name = "id_usuario", nullable = false)
     private Usuario usuario;
 
     // Relación Many-to-One con Evento (El evento reservado)
-    @ManyToOne(fetch = FetchType.LAZY)
+    @ManyToOne(fetch = FetchType.EAGER)
     @JoinColumn(name = "id_evento", nullable = false)
     private Evento evento;
 
