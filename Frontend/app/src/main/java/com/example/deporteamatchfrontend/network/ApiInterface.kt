@@ -4,7 +4,9 @@ import com.example.deporteamatchfrontend.data.AuthResponse
 import com.example.deporteamatchfrontend.data.Comentario
 import com.example.deporteamatchfrontend.data.EstadisticasUsuario
 import com.example.deporteamatchfrontend.data.Evento
+import com.example.deporteamatchfrontend.data.ListaAmigosResponse
 import com.example.deporteamatchfrontend.data.Login
+import com.example.deporteamatchfrontend.data.PerfilPublico
 import com.example.deporteamatchfrontend.data.PerfilUsuario
 import com.example.deporteamatchfrontend.data.Registro
 import com.example.deporteamatchfrontend.data.Reserva
@@ -14,6 +16,7 @@ import retrofit2.Response
 import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
 import retrofit2.http.Body
+import retrofit2.http.DELETE
 import retrofit2.http.GET
 import retrofit2.http.Header
 import retrofit2.http.POST
@@ -41,6 +44,9 @@ interface ApiInterface {
 
     @GET("api/usuarios/estadisticas")
     suspend fun obtenerEstadisticas(@Header("Authorization") token: String): Response<EstadisticasUsuario>
+
+    @DELETE("api/usuarios/perfil")
+    suspend fun eliminarPerfil(@Header("Authorization") token: String): Response<Any>
 
     // --- EVENTOS Y MATCHMAKING (CU 03 / CU 04) ---
     @GET("api/eventos/filtrar")
@@ -77,7 +83,7 @@ interface ApiInterface {
         @Path("id") eventoId: Long
     ): Response<Evento>
 
-    // --- RESERVAS (CU 03) ---
+    // --- RESERVAS Y APROBACIÓN (CU 03) ---
     @GET("api/reservas/usuario/{usuarioId}")
     suspend fun obtenerReservasUsuario(
         @Header("Authorization") token: String,
@@ -94,6 +100,18 @@ interface ApiInterface {
     suspend fun inscribirseEvento(
         @Header("Authorization") token: String,
         @Path("eventoId") eventoId: Long
+    ): Response<Reserva>
+
+    @PUT("api/reservas/{reservaId}/aceptar")
+    suspend fun aceptarSolicitudReserva(
+        @Header("Authorization") token: String,
+        @Path("reservaId") reservaId: Long
+    ): Response<Reserva>
+
+    @PUT("api/reservas/{reservaId}/rechazar")
+    suspend fun rechazarSolicitudReserva(
+        @Header("Authorization") token: String,
+        @Path("reservaId") reservaId: Long
     ): Response<Reserva>
 
     @PUT("api/reservas/cancelar/{eventoId}")
@@ -123,18 +141,61 @@ interface ApiInterface {
         @Body valoracion: Valoracion
     ): Response<Any>
 
-    
+    @POST("api/auth/verificar")
+    suspend fun verificarCuenta(@Body datos: Map<String, String>): Response<AuthResponse>
+
+    @POST("api/auth/reenviar-codigo")
+    suspend fun reenviarCodigo(@Body datos: Map<String, String>): Response<AuthResponse>
+
+    @POST("api/auth/recuperar")
+    suspend fun recuperarContrasena(@Body datos: Map<String, String>): Response<AuthResponse>
+
+    // --- SOCIAL Y AMIGOS ---
+    @GET("api/social/perfil/{usuarioId}")
+    suspend fun obtenerPerfilPublico(
+        @Header("Authorization") token: String,
+        @Path("usuarioId") usuarioId: Long
+    ): Response<PerfilPublico>
+
+    @GET("api/social/amigos")
+    suspend fun obtenerAmigosYSolicitudes(
+        @Header("Authorization") token: String
+    ): Response<ListaAmigosResponse>
+
+    @POST("api/social/amistad/solicitar/{receptorId}")
+    suspend fun solicitarAmistad(
+        @Header("Authorization") token: String,
+        @Path("receptorId") receptorId: Long
+    ): Response<Any>
+
+    @PUT("api/social/amistad/{amistadId}/aceptar")
+    suspend fun aceptarAmistad(
+        @Header("Authorization") token: String,
+        @Path("amistadId") amistadId: Long
+    ): Response<Any>
+
+    @DELETE("api/social/amistad/{amistadId}")
+    suspend fun eliminarAmistad(
+        @Header("Authorization") token: String,
+        @Path("amistadId") amistadId: Long
+    ): Response<Any>
+
+    @POST("api/social/muro/{destinatarioId}")
+    suspend fun publicarEnMuro(
+        @Header("Authorization") token: String,
+        @Path("destinatarioId") destinatarioId: Long,
+        @Body cuerpo: Map<String, String>
+    ): Response<Any>
+
     // CONEXION A LA API
     companion object {
-
-
-        const val BASE_URL = "http://10.0.2.2:8080/"
-        fun create(): com.example.deporteamatchfrontend.network.ApiInterface {
+        const val BASE_URL = "http://localhost:8080/"
+        fun create(): ApiInterface {
             val client = OkHttpClient.Builder().build()
             val retrofit = Retrofit.Builder().baseUrl(BASE_URL).addConverterFactory(
                 GsonConverterFactory.create()
             ).client(client).build()
-            return retrofit.create(com.example.deporteamatchfrontend.network.ApiInterface::class.java)
+            return retrofit.create(ApiInterface::class.java)
         }
     }
 }

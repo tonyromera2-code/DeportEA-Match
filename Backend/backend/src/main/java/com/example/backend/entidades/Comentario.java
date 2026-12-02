@@ -1,5 +1,6 @@
 package com.example.backend.entidades;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
 import java.time.LocalDateTime;
 
@@ -18,12 +19,13 @@ public class Comentario {
     @Column(name = "fecha_publicacion", nullable = false)
     private LocalDateTime fechaPublicacion = LocalDateTime.now();
 
-    // Usuario que escribe el comentario
-    @ManyToOne(fetch = FetchType.LAZY)
+    // Usuario que escribe el comentario (EAGER para que Jackson siempre serialice su nombre)
+    @ManyToOne(fetch = FetchType.EAGER)
     @JoinColumn(name = "id_usuario", nullable = false)
     private Usuario usuario;
 
     // Evento al que pertenece el comentario
+    @JsonIgnore
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "id_evento", nullable = false)
     private Evento evento;

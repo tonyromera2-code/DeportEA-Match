@@ -1,16 +1,15 @@
 package com.example.backend.servicios;
 
+import com.example.backend.entidades.Comentario;
 import com.example.backend.entidades.Evento;
 import com.example.backend.entidades.Reserva;
 import com.example.backend.entidades.Usuario;
 import com.example.backend.entidades.Valoracion;
-import com.example.backend.repositorios.RepositorioEvento;
-import com.example.backend.repositorios.RepositorioReserva;
-import com.example.backend.repositorios.RepositorioUsuario;
-import com.example.backend.repositorios.RepositorioValoracion;
+import com.example.backend.repositorios.*;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.*;
@@ -31,7 +30,16 @@ public class ServicioUsuario {
     private RepositorioValoracion repositorioValoracion;
 
     @Autowired
+    private RepositorioComentario repositorioComentario;
+
+    @Autowired
     private PasswordEncoder passwordEncoder;
+
+    @Autowired
+    private RepositorioAmistad repositorioAmistad;
+
+    @Autowired
+    private RepositorioMensajeAmigo repositorioMensajeAmigo;
 
     // --- 1. MÉTODOS CRUD BÁSICOS ---
 
@@ -86,14 +94,15 @@ public class ServicioUsuario {
         return repositorioUsuario.findByRol(rol);
     }
 
-    // --- 3. MÉTODOS PARA PERFIL AUTENTICADO Y ESTADÍSTICAS (JWT - CU 02 / CU 08) ---
-
+    // --- 3. MÉTODOS PARA PERFIL AUTENTICADO Y ESTADÍSTICAS ---
+    @Transactional(readOnly = true)
     public Map<String, Object> obtenerPerfilPorCorreo(String correo) {
         Usuario usuario = repositorioUsuario.findByCorreo(correo)
                 .orElseThrow(() -> new RuntimeException("Usuario no encontrado"));
         return construirRespuestaPerfil(usuario);
     }
 
+    @Transactional
     public Map<String, Object> actualizarPerfil(String correo, Map<String, Object> datos) {
         Usuario usuario = repositorioUsuario.findByCorreo(correo)
                 .orElseThrow(() -> new RuntimeException("Usuario no encontrado"));
@@ -121,12 +130,63 @@ public class ServicioUsuario {
         return construirRespuestaPerfil(actualizado);
     }
 
+    @Transactional
+    public void eliminarMiPerfil(String correo) {
+        Usuario usuario = repositorioUsuario.findByCorreo(correo)
+                .orElseThrow(() -> new RuntimeException("Usuario no encontrado"));
+        Long uid = usuario.getId();
+
+        repositorioComentario.deleteAll(repositorioComentario.findByUsuarioId(uid));
+        repositorioValoracion.deleteAll(repositorioValoracion.findByEvaluadorId(uid));
+        repositorioValoracion.deleteAll(repositorioValoracion.findByEvaluadoId(uid));
+        repositorioReserva.deleteAll(repositorioReserva.findByUsuarioId(uid));
+
+        List<Evento> creados = repositorioEvento.findByOrganizadorIdOrderByFechaEventoDesc(uid);
+        for (Evento ev : creados) {
+            repositorioComentario.deleteAll(repositorioComentario.findByEventoIdOrderByFechaPublicacionAsc(ev.getId()));
+            repositorioValoracion.deleteAll(repositorioValoracion.findByEventoId(ev.getId()));
+            repositorioReserva.deleteAll(repositorioReserva.findByEventoId(ev.getId()));
+        }
+        repositorioEvento.deleteAll(creados);
+
+        repositorioMensajeAmigo.deleteAll(
+                repositorioMensajeAmigo.findAll().stream()
+                        .filter(m -> (m.getAutor() != null && m.getAutor().getId().equals(usuario.getId()))
+                                || (m.getDestinatario() != null && m.getDestinatario().getId().equals(usuario.getId())))
+                        .toList()
+        );
+        repositorioAmistad.deleteAll(
+                repositorioAmistad.findAll().stream()
+                        .filter(a -> (a.getSolicitante() != null && a.getSolicitante().getId().equals(usuario.getId()))
+                                || (a.getReceptor() != null && a.getReceptor().getId().equals(usuario.getId())))
+                        .toList()
+        );
+
+        repositorioUsuario.delete(usuario);
+    }
+
+    @Transactional(readOnly = true)
     public Map<String, Object> obtenerEstadisticas(String correo) {
         Usuario usuario = repositorioUsuario.findByCorreo(correo)
                 .orElseThrow(() -> new RuntimeException("Usuario no encontrado"));
 
+        LocalDateTime ahora = LocalDateTime.now();
+
         List<Evento> creados = repositorioEvento.findByOrganizadorIdOrderByFechaEventoDesc(usuario.getId());
+        long creadosAbiertos = creados.stream()
+                .filter(e -> "ACTIVO".equalsIgnoreCase(e.getEstado()) && !eventoHaFinalizado(e, ahora))
+                .count();
+
         List<Reserva> reservas = repositorioReserva.findByUsuarioId(usuario.getId());
+        List<Reserva> reservasActivas = reservas.stream()
+                .filter(r -> "ACTIVA".equalsIgnoreCase(r.getEstado()))
+                .toList();
+        long inscritosAbiertos = reservasActivas.stream()
+                .filter(r -> r.getEvento() != null
+                        && "ACTIVO".equalsIgnoreCase(r.getEvento().getEstado())
+                        && !eventoHaFinalizado(r.getEvento(), ahora))
+                .count();
+
         List<Valoracion> valoraciones = repositorioValoracion.findByEvaluadoId(usuario.getId());
 
         String mediaTexto = "Nuevo";
@@ -135,23 +195,90 @@ public class ServicioUsuario {
             mediaTexto = String.format(Locale.US, "%.1f", suma / valoraciones.size());
         }
 
+        List<Map<String, Object>> listaValoraciones = new ArrayList<>();
+
+        for (Valoracion v : valoraciones) {
+            Map<String, Object> item = new HashMap<>();
+            item.put("id", v.getId());
+            item.put("puntuacion", v.getPuntuacion());
+            item.put("nota", v.getNota());
+            item.put("esDenuncia", v.getEsDenuncia());
+            item.put("evaluadorNombre", v.getEvaluador() != null ? v.getEvaluador().getNombre() : "Compañero");
+            item.put("eventoTitulo", v.getEvento() != null ? v.getEvento().getTitulo() : "");
+            item.put("fecha", v.getFechaValoracion() != null ? v.getFechaValoracion().toString() : "");
+            listaValoraciones.add(item);
+        }
+
         List<String> notificaciones = new ArrayList<>();
+        Set<Long> eventosRevisados = new HashSet<>();
+
         for (Reserva r : reservas) {
-            String aviso = r.getEvento().getAvisoCambio();
-            if (aviso != null && !aviso.isEmpty()) {
-                notificaciones.add(r.getEvento().getTitulo() + ": " + aviso);
+            if (r.getEvento() != null) {
+                String tituloEv = r.getEvento().getTitulo();
+                if ("ACTIVA".equalsIgnoreCase(r.getEstado())) {
+                    notificaciones.add("✅ " + tituloEv + ": Tu inscripción ha sido aceptada");
+                } else if ("RECHAZADA".equalsIgnoreCase(r.getEstado())) {
+                    notificaciones.add("❌ " + tituloEv + ": Tu solicitud de inscripción fue rechazada");
+                }
+
+                String aviso = r.getEvento().getAvisoCambio();
+                if (aviso != null && !aviso.isEmpty()) {
+                    notificaciones.add("⚠️ " + tituloEv + ": " + aviso);
+                }
+                if ("ACTIVA".equalsIgnoreCase(r.getEstado()) && eventosRevisados.add(r.getEvento().getId())) {
+                    List<Comentario> coms = repositorioComentario.findByEventoIdOrderByFechaPublicacionAsc(r.getEvento().getId());
+                    for (Comentario c : coms) {
+                        if (c.getUsuario() != null && !c.getUsuario().getId().equals(usuario.getId())) {
+                            notificaciones.add("💬 " + tituloEv + " (" + c.getUsuario().getNombre() + "): " + c.getTexto());
+                        }
+                    }
+                }
             }
+        }
+
+        for (Evento evCreado : creados) {
+            if ("ACTIVO".equalsIgnoreCase(evCreado.getEstado())) {
+                // Notificar al organizador si hay solicitudes pendientes de aprobar
+                List<Reserva> reservasEvento = repositorioReserva.findByEventoId(evCreado.getId());
+                for (Reserva resEv : reservasEvento) {
+                    if ("PENDIENTE".equalsIgnoreCase(resEv.getEstado()) && resEv.getUsuario() != null) {
+                        notificaciones.add("📩 " + evCreado.getTitulo() + ": " + resEv.getUsuario().getNombre() + " solicita unirse");
+                    }
+                }
+
+                if (eventosRevisados.add(evCreado.getId())) {
+                    List<Comentario> coms = repositorioComentario.findByEventoIdOrderByFechaPublicacionAsc(evCreado.getId());
+                    for (Comentario c : coms) {
+                        if (c.getUsuario() != null && !c.getUsuario().getId().equals(usuario.getId())) {
+                            notificaciones.add("💬 " + evCreado.getTitulo() + " (" + c.getUsuario().getNombre() + "): " + c.getTexto());
+                        }
+                    }
+                }
+            }
+        }
+
+        for (var sol : repositorioAmistad.findByReceptorIdAndEstado(usuario.getId(), "PENDIENTE")) {
+            notificaciones.add("🤝 Solicitud de amistad de " + sol.getSolicitante().getNombre());
         }
 
         Map<String, Object> resumen = new HashMap<>();
         resumen.put("eventosCreados", creados.size());
-        resumen.put("eventosParticipados", reservas.size());
+        resumen.put("eventosCreadosAbiertos", creadosAbiertos);
+        resumen.put("eventosParticipados", reservasActivas.size());
+        resumen.put("eventosParticipadosAbiertos", inscritosAbiertos);
         resumen.put("valoracionMedia", mediaTexto);
         resumen.put("totalValoraciones", valoraciones.size());
+        resumen.put("valoracionesRecibidas", listaValoraciones);
         resumen.put("estadoCuenta", usuario.getEstadoCuenta());
         resumen.put("notificaciones", notificaciones);
 
         return resumen;
+    }
+
+    private boolean eventoHaFinalizado(Evento e, LocalDateTime ahora) {
+        if (e.getFechaEvento() == null) return false;
+        int duracion = e.getDuracion() != null ? e.getDuracion() : 60;
+        return ahora.isAfter(e.getFechaEvento().plusMinutes(duracion));
     }
 
     private Map<String, Object> construirRespuestaPerfil(Usuario usuario) {

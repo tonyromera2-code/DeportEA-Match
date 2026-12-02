@@ -52,16 +52,20 @@ dependencies {
     androidTestImplementation(libs.androidx.junit)
     debugImplementation(libs.androidx.compose.ui.test.manifest)
     debugImplementation(libs.androidx.compose.ui.tooling)
+
     //Navegacion
     implementation(libs.androidx.navigation3.ui)
     implementation(libs.androidx.navigation3.runtime)
     implementation(libs.kotlinx.serialization.core)
+
     //ViewModel
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.10.0")
+
     //Retrofit
     implementation("com.squareup.retrofit2:retrofit:3.0.0")
     implementation("com.squareup.retrofit2:converter-gson:3.0.0")
     implementation("com.squareup.okhttp3:logging-interceptor:5.5.1")
+
     //Glide(para uso de imágenes)
     implementation("com.github.bumptech.glide:compose:1.0.0-beta10")
 

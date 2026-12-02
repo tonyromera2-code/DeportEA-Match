@@ -2,10 +2,19 @@ package com.example.deporteamatchfrontend.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-val Purple80 = Color(0xFFD0BCFF)
-val PurpleGrey80 = Color(0xFFCCC2DC)
-val Pink80 = Color(0xFFEFB8C8)
+// Colores principales extraídos del logotipo DeportEA Match
+val AzulMarinoLogo = Color(0xFF1E3A5F)
+val AzulMarinoClaro = Color(0xFFD6E4F7)
+val AzulMarinoOscuro = Color(0xFF10233C)
 
-val Purple40 = Color(0xFF6650a4)
-val PurpleGrey40 = Color(0xFF625b71)
-val Pink40 = Color(0xFF7D5260)
+val VerdeDeporteLogo = Color(0xFF2E7D32)
+val VerdeDeporteClaro = Color(0xFFD9F2DC)
+val VerdeDeporteOscuro = Color(0xFF1B5E20)
+
+val CoralAcentoLogo = Color(0xFFC65127)
+val CoralAcentoClaro = Color(0xFFFFDBD0)
+
+val FondoClaro = Color(0xFFF7F9FC)
+val SuperficieClara = Color(0xFFFFFFFF)
+val FondoOscuro = Color(0xFF111418)
+val SuperficieOscura = Color(0xFF1A1F26)

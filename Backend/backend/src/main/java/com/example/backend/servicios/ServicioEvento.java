@@ -70,14 +70,13 @@ public class ServicioEvento {
         return repositorioEvento.findByFechaEventoAfter(fechaActual);
     }
 
-    // --- 3. LÓGICA DE NEGOCIO Y ENDPOINTS AUTENTICADOS (CU 03, CU 04, RF 3, RF 4, RN 3, RN 4, RN 5, RN 8) ---
+    // --- 3. LÓGICA DE NEGOCIO Y ENDPOINTS AUTENTICADOS ---
 
     public List<Evento> filtrarEventosDisponibles(String actividad, String ubicacion, String nivel, boolean soloConPlazas) {
         String actFiltro = (actividad != null && !actividad.isBlank()) ? actividad : null;
         String ubiFiltro = (ubicacion != null && !ubicacion.isBlank()) ? ubicacion : null;
         String nivFiltro = (nivel != null && !nivel.isBlank() && !"Todos".equalsIgnoreCase(nivel)) ? nivel : null;
 
-        // RN 5: Oculta eventos cuya fecha/hora ya ha pasado
         return repositorioEvento.buscarEventosFiltrados(LocalDateTime.now(), actFiltro, ubiFiltro, nivFiltro, soloConPlazas);
     }
 
@@ -85,12 +84,10 @@ public class ServicioEvento {
         Usuario organizador = repositorioUsuario.findByCorreo(correoOrganizador)
                 .orElseThrow(() -> new RuntimeException("Usuario organizador no encontrado"));
 
-        // RN 8: Si la cuenta está en revisión o bloqueada no puede crear nuevos eventos
         if (!"ACTIVA".equalsIgnoreCase(organizador.getEstadoCuenta())) {
             throw new RuntimeException("Tu cuenta se encuentra en revisión o bloqueada y no puede crear eventos");
         }
 
-        // CU 04: Validar campos obligatorios y fecha futura
         if (evento.getFechaEvento() == null || !evento.getFechaEvento().isAfter(LocalDateTime.now())) {
             throw new RuntimeException("La fecha del evento debe ser posterior al momento actual");
         }
@@ -109,7 +106,6 @@ public class ServicioEvento {
         Evento evento = repositorioEvento.findById(eventoId)
                 .orElseThrow(() -> new RuntimeException("Evento no encontrado"));
 
-        // RN 3 y Feedback: Verificar en el servidor que quien modifica es el organizador real
         if (!evento.getOrganizador().getCorreo().equalsIgnoreCase(correoUsuario)) {
             throw new RuntimeException("No tienes permisos para modificar este evento");
         }
@@ -122,7 +118,6 @@ public class ServicioEvento {
         if (datosActualizados.getFechaEvento() != null) evento.setFechaEvento(datosActualizados.getFechaEvento());
         if (datosActualizados.getDuracion() != null) evento.setDuracion(datosActualizados.getDuracion());
 
-        // RF 10 / CU 08: Registrar aviso para los participantes inscritos
         evento.setAvisoCambio("El organizador ha modificado los detalles de este evento.");
         return repositorioEvento.save(evento);
     }
@@ -132,18 +127,16 @@ public class ServicioEvento {
         Evento evento = repositorioEvento.findById(eventoId)
                 .orElseThrow(() -> new RuntimeException("Evento no encontrado"));
 
-        // RN 3 y Feedback: Verificar en el servidor que es el organizador
         if (!evento.getOrganizador().getCorreo().equalsIgnoreCase(correoUsuario)) {
             throw new RuntimeException("No tienes permisos para cancelar este evento");
         }
 
-        // RN 4 (excepción organizador) y RN 7: Cancelar evento, avisar y liberar reservas activas
         evento.setEstado("CANCELADO");
         evento.setAvisoCambio("El evento ha sido cancelado por el organizador.");
 
         List<Reserva> reservas = repositorioReserva.findByEventoId(eventoId);
         for (Reserva r : reservas) {
-            if ("ACTIVA".equalsIgnoreCase(r.getEstado())) {
+            if ("ACTIVA".equalsIgnoreCase(r.getEstado()) || "PENDIENTE".equalsIgnoreCase(r.getEstado())) {
                 r.setEstado("CANCELADA");
                 repositorioReserva.save(r);
             }

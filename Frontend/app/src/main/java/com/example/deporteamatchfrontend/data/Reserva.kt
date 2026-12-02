@@ -1,6 +1,5 @@
 package com.example.deporteamatchfrontend.data
 
-
 import com.google.gson.annotations.SerializedName
 
 data class Reserva(
@@ -28,6 +27,8 @@ data class Reserva(
         val id: Long? = null,
         @SerializedName("nivelExigido")
         val nivelExigido: String? = null,
+        @SerializedName("organizador")
+        val organizador: com.example.deporteamatchfrontend.data.Evento.Organizador? = null,
         @SerializedName("titulo")
         val titulo: String? = null,
         @SerializedName("ubicacion")
@@ -42,6 +43,8 @@ data class Reserva(
         @SerializedName("id")
         val id: Long? = null,
         @SerializedName("nombre")
-        val nombre: String? = null
+        val nombre: String? = null,
+        @SerializedName("nivelDeportivo")
+        val nivelDeportivo: String? = null
     )
 }

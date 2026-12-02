@@ -1,0 +1,3149 @@
+﻿
+
+==================== ARCHIVO: C:\Users\tony_\Proyectos\DeportEA-Match\Backend\backend\src\main\java\com\example\backend\BackendApplication.java ====================
+
+package com.example.backend;
+
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+
+@SpringBootApplication
+public class BackendApplication {
+
+    public static void main(String[] args) {
+        SpringApplication.run(BackendApplication.class, args);
+    }
+
+}
+
+
+
+==================== ARCHIVO: C:\Users\tony_\Proyectos\DeportEA-Match\Backend\backend\src\main\java\com\example\backend\controladores\ControladorAuth.java ====================
+
+package com.example.backend.controladores;
+
+import com.example.backend.entidades.Usuario;
+import com.example.backend.repositorios.RepositorioUsuario;
+import com.example.backend.seguridad.JwtUtil;
+import com.example.backend.servicios.ServicioEmail;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.web.bind.annotation.*;
+
+import java.security.SecureRandom;
+import java.time.LocalDateTime;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.Optional;
+import java.util.concurrent.ConcurrentHashMap;
+
+@RestController
+@RequestMapping("/api/auth")
+public class ControladorAuth {
+
+    @Autowired
+    private RepositorioUsuario repositorioUsuario;
+
+    @Autowired
+    private PasswordEncoder passwordEncoder;
+
+    @Autowired
+    private JwtUtil jwtUtil;
+
+    @Autowired
+    private ServicioEmail servicioEmail;
+
+    private final Map<String, String> codigosVerificacion = new ConcurrentHashMap<>();
+    private final SecureRandom random = new SecureRandom();
+
+    @PostMapping("/registro")
+    public ResponseEntity<?> registrar(@RequestBody Usuario nuevoUsuario) {
+        String correo = nuevoUsuario.getCorreo() != null ? nuevoUsuario.getCorreo().trim().toLowerCase() : "";
+        Optional<Usuario> existenteOpt = repositorioUsuario.findByCorreo(correo);
+
+        if (existenteOpt.isPresent() && !"PENDIENTE_VERIFICACION".equalsIgnoreCase(existenteOpt.get().getEstadoCuenta())) {
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                    .body(Map.of("error", "El correo electrÃ³nico ya estÃ¡ registrado"));
+        }
+
+        Usuario usuario = existenteOpt.orElseGet(Usuario::new);
+        usuario.setNombre(nuevoUsuario.getNombre().trim());
+        usuario.setCorreo(correo);
+        usuario.setContrasena(passwordEncoder.encode(nuevoUsuario.getContrasena()));
+        usuario.setEdad(nuevoUsuario.getEdad());
+        usuario.setNivelDeportivo(nuevoUsuario.getNivelDeportivo());
+        usuario.setBiografia(nuevoUsuario.getBiografia());
+        usuario.setFechaRegistro(LocalDateTime.now());
+        usuario.setEstadoCuenta("PENDIENTE_VERIFICACION");
+        if (nuevoUsuario.getRol() == null || nuevoUsuario.getRol().isEmpty()) {
+            usuario.setRol("USUARIO");
+        } else {
+            usuario.setRol(nuevoUsuario.getRol());
+        }
+
+        Usuario guardado = repositorioUsuario.save(usuario);
+
+        String codigo = String.format("%06d", random.nextInt(1_000_000));
+        codigosVerificacion.put(correo, codigo);
+        boolean enviado = servicioEmail.enviarCodigoVerificacion(correo, guardado.getNombre(), codigo);
+
+        Map<String, Object> respuesta = new HashMap<>();
+        respuesta.put("requiereVerificacion", true);
+        respuesta.put("correo", guardado.getCorreo());
+        respuesta.put("nombre", guardado.getNombre());
+        respuesta.put("correoEnviado", enviado);
+        if (!enviado) {
+            respuesta.put("codigoAviso", codigo);
+        }
+
+        return ResponseEntity.status(HttpStatus.CREATED).body(respuesta);
+    }
+
+    @PostMapping("/verificar")
+    public ResponseEntity<?> verificarCuenta(@RequestBody Map<String, String> datos) {
+        String correo = datos.getOrDefault("correo", "").trim().toLowerCase();
+        String codigo = datos.getOrDefault("codigo", "").trim();
+
+        Optional<Usuario> usuarioOpt = repositorioUsuario.findByCorreo(correo);
+        if (usuarioOpt.isEmpty()) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                    .body(Map.of("error", "No existe ninguna solicitud de registro para este correo"));
+        }
+
+        String codigoEsperado = codigosVerificacion.get(correo);
+        if (codigoEsperado == null || !codigoEsperado.equals(codigo)) {
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                    .body(Map.of("error", "El cÃ³digo introducido no es vÃ¡lido"));
+        }
+
+        Usuario usuario = usuarioOpt.get();
+        usuario.setEstadoCuenta("ACTIVA");
+        repositorioUsuario.save(usuario);
+        codigosVerificacion.remove(correo);
+
+        String token = jwtUtil.generarToken(usuario.getCorreo());
+
+        Map<String, Object> respuesta = new HashMap<>();
+        respuesta.put("token", token);
+        respuesta.put("usuarioId", usuario.getId());
+        respuesta.put("nombre", usuario.getNombre());
+        respuesta.put("correo", usuario.getCorreo());
+        respuesta.put("estadoCuenta", usuario.getEstadoCuenta());
+
+        return ResponseEntity.ok(respuesta);
+    }
+
+    @PostMapping("/reenviar-codigo")
+    public ResponseEntity<?> reenviarCodigo(@RequestBody Map<String, String> datos) {
+        String correo = datos.getOrDefault("correo", "").trim().toLowerCase();
+        Optional<Usuario> usuarioOpt = repositorioUsuario.findByCorreo(correo);
+        if (usuarioOpt.isEmpty()) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                    .body(Map.of("error", "Correo no encontrado"));
+        }
+
+        String codigo = String.format("%06d", random.nextInt(1_000_000));
+        codigosVerificacion.put(correo, codigo);
+        boolean enviado = servicioEmail.enviarCodigoVerificacion(correo, usuarioOpt.get().getNombre(), codigo);
+
+        Map<String, Object> respuesta = new HashMap<>();
+        respuesta.put("mensaje", "Nuevo cÃ³digo generado");
+        if (!enviado) {
+            respuesta.put("codigoAviso", codigo);
+        }
+        return ResponseEntity.ok(respuesta);
+    }
+
+    @PostMapping("/recuperar")
+    public ResponseEntity<?> recuperarContrasena(@RequestBody Map<String, String> datos) {
+        String correo = datos.getOrDefault("correo", "").trim().toLowerCase();
+        Optional<Usuario> usuarioOpt = repositorioUsuario.findByCorreo(correo);
+        if (usuarioOpt.isEmpty()) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                    .body(Map.of("error", "No existe ninguna cuenta asociada a ese correo"));
+        }
+
+        Usuario usuario = usuarioOpt.get();
+        String claveTemporal = "DeportEA" + String.format("%04d", random.nextInt(10_000));
+        usuario.setContrasena(passwordEncoder.encode(claveTemporal));
+        if ("PENDIENTE_VERIFICACION".equalsIgnoreCase(usuario.getEstadoCuenta())) {
+            usuario.setEstadoCuenta("ACTIVA");
+        }
+        repositorioUsuario.save(usuario);
+
+        boolean enviado = servicioEmail.enviarRecuperacionContrasena(correo, usuario.getNombre(), claveTemporal);
+
+        Map<String, Object> respuesta = new HashMap<>();
+        respuesta.put("mensaje", enviado
+                ? "Hemos enviado una contraseÃ±a temporal a tu correo electrÃ³nico"
+                : "Clave temporal generada (SMTP local sin configurar): " + claveTemporal);
+        return ResponseEntity.ok(respuesta);
+    }
+
+    @PostMapping("/login")
+    public ResponseEntity<?> login(@RequestBody Map<String, String> credenciales) {
+        String correo = credenciales.getOrDefault("correo", "").trim().toLowerCase();
+        String contrasena = credenciales.get("contrasena");
+
+        Optional<Usuario> usuarioOpt = repositorioUsuario.findByCorreo(correo);
+        if (usuarioOpt.isEmpty() || !passwordEncoder.matches(contrasena, usuarioOpt.get().getContrasena())) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                    .body(Map.of("error", "Correo o contraseÃ±a incorrectos"));
+        }
+
+        Usuario usuario = usuarioOpt.get();
+        if ("PENDIENTE_VERIFICACION".equalsIgnoreCase(usuario.getEstadoCuenta())) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                    .body(Map.of("error", "Debes verificar tu cuenta con el cÃ³digo enviado a tu correo antes de entrar"));
+        }
+        if ("BLOQUEADA".equalsIgnoreCase(usuario.getEstadoCuenta())) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                    .body(Map.of("error", "Cuenta bloqueada por acumulaciÃ³n de incidencias"));
+        }
+
+        String token = jwtUtil.generarToken(usuario.getCorreo());
+
+        Map<String, Object> respuesta = new HashMap<>();
+        respuesta.put("token", token);
+        respuesta.put("usuarioId", usuario.getId());
+        respuesta.put("nombre", usuario.getNombre());
+        respuesta.put("correo", usuario.getCorreo());
+        respuesta.put("estadoCuenta", usuario.getEstadoCuenta());
+
+        return ResponseEntity.ok(respuesta);
+    }
+}
+
+
+==================== ARCHIVO: C:\Users\tony_\Proyectos\DeportEA-Match\Backend\backend\src\main\java\com\example\backend\controladores\ControladorComentario.java ====================
+
+package com.example.backend.controladores;
+
+import com.example.backend.entidades.Comentario;
+import com.example.backend.servicios.ServicioComentario;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.Authentication;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+
+@RestController
+@RequestMapping("/api/comentarios")
+public class ControladorComentario {
+
+    @Autowired
+    private ServicioComentario servicioComentario;
+
+    // --- CRUD BÃSICO ---
+    @GetMapping
+    public List<Comentario> listarComentarios() {
+        return servicioComentario.listarComentarios();
+    }
+
+    @GetMapping("/{id}")
+    public Optional<Comentario> buscarPorId(@PathVariable Long id) {
+        return servicioComentario.buscarPorId(id);
+    }
+
+    @PostMapping
+    public Comentario guardarComentario(@RequestBody Comentario comentario) {
+        return servicioComentario.guardarComentario(comentario);
+    }
+
+    @DeleteMapping("/{id}")
+    public void eliminarComentario(@PathVariable Long id) {
+        servicioComentario.eliminarComentario(id);
+    }
+
+    // --- BÃšSQUEDAS AVANZADAS ---
+    @GetMapping("/evento/{eventoId}")
+    public List<Comentario> buscarPorEventoOrdenados(@PathVariable Long eventoId) {
+        return servicioComentario.buscarPorEventoOrdenados(eventoId);
+    }
+
+    @GetMapping("/usuario/{usuarioId}")
+    public List<Comentario> buscarPorUsuario(@PathVariable Long usuarioId) {
+        return servicioComentario.buscarPorUsuario(usuarioId);
+    }
+
+    // --- ENDPOINT AUTENTICADO TABLÃ“N DEL EVENTO (RF 7 / CU 06) ---
+
+    @PostMapping("/evento/{eventoId}")
+    public ResponseEntity<?> publicarComentario(@PathVariable Long eventoId,
+                                                Authentication auth,
+                                                @RequestBody Map<String, String> cuerpo) {
+        try {
+            Comentario nuevo = servicioComentario.publicarComentarioAutenticado(
+                    eventoId, auth.getName(), cuerpo.get("texto"));
+            return ResponseEntity.status(HttpStatus.CREATED).body(nuevo);
+        } catch (RuntimeException e) {
+            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+        }
+    }
+}
+
+
+==================== ARCHIVO: C:\Users\tony_\Proyectos\DeportEA-Match\Backend\backend\src\main\java\com\example\backend\controladores\ControladorEvento.java ====================
+
+package com.example.backend.controladores;
+
+import com.example.backend.entidades.Evento;
+import com.example.backend.servicios.ServicioEvento;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.Authentication;
+import org.springframework.web.bind.annotation.*;
+
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+
+@RestController
+@RequestMapping("/api/eventos")
+public class ControladorEvento {
+
+    @Autowired
+    private ServicioEvento servicioEvento;
+
+    // --- CRUD BÃSICO ---
+    @GetMapping
+    public List<Evento> listarEventos() {
+        return servicioEvento.listarEventos();
+    }
+
+    @GetMapping("/{id}")
+    public Optional<Evento> buscarPorId(@PathVariable Long id) {
+        return servicioEvento.buscarPorId(id);
+    }
+
+    @PostMapping
+    public Evento guardarEvento(@RequestBody Evento evento) {
+        return servicioEvento.guardarEvento(evento);
+    }
+
+    @DeleteMapping("/{id}")
+    public void eliminarEvento(@PathVariable Long id) {
+        servicioEvento.eliminarEvento(id);
+    }
+
+    // --- BÃšSQUEDAS AVANZADAS ---
+    @GetMapping("/estado")
+    public List<Evento> buscarPorEstado(@RequestParam String estado) {
+        return servicioEvento.buscarPorEstado(estado);
+    }
+
+    @GetMapping("/actividad")
+    public List<Evento> buscarPorActividad(@RequestParam String actividad) {
+        return servicioEvento.buscarPorActividad(actividad);
+    }
+
+    @GetMapping("/ubicacion")
+    public List<Evento> buscarPorUbicacion(@RequestParam String ubicacion) {
+        return servicioEvento.buscarPorUbicacion(ubicacion);
+    }
+
+    @GetMapping("/nivel-exigido")
+    public List<Evento> buscarPorNivelExigido(@RequestParam String nivelExigido) {
+        return servicioEvento.buscarPorNivelExigido(nivelExigido);
+    }
+
+    @GetMapping("/organizador/{organizadorId}")
+    public List<Evento> buscarPorOrganizador(@PathVariable Long organizadorId) {
+        return servicioEvento.buscarPorOrganizador(organizadorId);
+    }
+
+    @GetMapping("/proximos")
+    public List<Evento> buscarProximosEventos(@RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime fechaActual) {
+        return servicioEvento.buscarProximosEventos(fechaActual);
+    }
+
+    // --- ENDPOINTS CON REGLAS DE NEGOCIO Y JWT (RF 3, RF 4, RN 3, RN 5, CU 03, CU 04) ---
+
+    @GetMapping("/filtrar")
+    public List<Evento> filtrarEventos(
+            @RequestParam(required = false) String actividad,
+            @RequestParam(required = false) String ubicacion,
+            @RequestParam(required = false) String nivel,
+            @RequestParam(defaultValue = "false") boolean soloConPlazas) {
+        return servicioEvento.filtrarEventosDisponibles(actividad, ubicacion, nivel, soloConPlazas);
+    }
+
+    @PostMapping("/crear")
+    public ResponseEntity<?> crearEvento(Authentication auth, @RequestBody Evento evento) {
+        try {
+            Evento creado = servicioEvento.crearEventoAutenticado(auth.getName(), evento);
+            return ResponseEntity.status(HttpStatus.CREATED).body(creado);
+        } catch (RuntimeException e) {
+            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+        }
+    }
+
+    @PutMapping("/{id}")
+    public ResponseEntity<?> modificarEvento(@PathVariable Long id, Authentication auth, @RequestBody Evento evento) {
+        try {
+            Evento modificado = servicioEvento.modificarEventoAutenticado(id, auth.getName(), evento);
+            return ResponseEntity.ok(modificado);
+        } catch (RuntimeException e) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("error", e.getMessage()));
+        }
+    }
+
+    @PutMapping("/{id}/cancelar")
+    public ResponseEntity<?> cancelarEvento(@PathVariable Long id, Authentication auth) {
+        try {
+            Evento cancelado = servicioEvento.cancelarEventoAutenticado(id, auth.getName());
+            return ResponseEntity.ok(cancelado);
+        } catch (RuntimeException e) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("error", e.getMessage()));
+        }
+    }
+}
+
+
+==================== ARCHIVO: C:\Users\tony_\Proyectos\DeportEA-Match\Backend\backend\src\main\java\com\example\backend\controladores\ControladorReserva.java ====================
+
+package com.example.backend.controladores;
+
+import com.example.backend.entidades.Reserva;
+import com.example.backend.servicios.ServicioReserva;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.Authentication;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+
+@RestController
+@RequestMapping("/api/reservas")
+public class ControladorReserva {
+
+    @Autowired
+    private ServicioReserva servicioReserva;
+
+    // --- CRUD BÃSICO ---
+    @GetMapping
+    public List<Reserva> listarReservas() {
+        return servicioReserva.listarReservas();
+    }
+
+    @GetMapping("/{id}")
+    public Optional<Reserva> buscarPorId(@PathVariable Long id) {
+        return servicioReserva.buscarPorId(id);
+    }
+
+    @PostMapping
+    public Reserva guardarReserva(@RequestBody Reserva reserva) {
+        return servicioReserva.guardarReserva(reserva);
+    }
+
+    @DeleteMapping("/{id}")
+    public void eliminarReserva(@PathVariable Long id) {
+        servicioReserva.eliminarReserva(id);
+    }
+
+    // --- BÃšSQUEDAS AVANZADAS ---
+    @GetMapping("/usuario/{usuarioId}")
+    public List<Reserva> buscarPorUsuario(@PathVariable Long usuarioId) {
+        return servicioReserva.buscarPorUsuario(usuarioId);
+    }
+
+    @GetMapping("/evento/{eventoId}")
+    public List<Reserva> buscarPorEvento(@PathVariable Long eventoId) {
+        return servicioReserva.buscarPorEvento(eventoId);
+    }
+
+    @GetMapping("/buscar")
+    public Optional<Reserva> buscarPorUsuarioYEvento(@RequestParam Long usuarioId, @RequestParam Long eventoId) {
+        return servicioReserva.buscarPorUsuarioYEvento(usuarioId, eventoId);
+    }
+
+    @GetMapping("/estado")
+    public List<Reserva> buscarPorEstado(@RequestParam String estado) {
+        return servicioReserva.buscarPorEstado(estado);
+    }
+
+    // --- ENDPOINTS CON REGLAS DE NEGOCIO Y JWT (RF 5, RN 1, RN 2, RN 4, CU 03) ---
+
+    @PostMapping("/inscribir/{eventoId}")
+    public ResponseEntity<?> inscribirse(@PathVariable Long eventoId, Authentication auth) {
+        try {
+            Reserva reserva = servicioReserva.inscribirseAEvento(eventoId, auth.getName());
+            return ResponseEntity.status(HttpStatus.CREATED).body(reserva);
+        } catch (RuntimeException e) {
+            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+        }
+    }
+
+    @PutMapping("/cancelar/{eventoId}")
+    public ResponseEntity<?> cancelarInscripcion(@PathVariable Long eventoId, Authentication auth) {
+        try {
+            Reserva reserva = servicioReserva.cancelarInscripcion(eventoId, auth.getName());
+            return ResponseEntity.ok(reserva);
+        } catch (RuntimeException e) {
+            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+        }
+    }
+}
+
+
+==================== ARCHIVO: C:\Users\tony_\Proyectos\DeportEA-Match\Backend\backend\src\main\java\com\example\backend\controladores\ControladorSocial.java ====================
+
+package com.example.backend.controladores;
+
+import com.example.backend.servicios.ServicioSocial;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.Authentication;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.Map;
+
+@RestController
+@RequestMapping("/api/social")
+public class ControladorSocial {
+
+    @Autowired
+    private ServicioSocial servicioSocial;
+
+    @GetMapping("/perfil/{usuarioId}")
+    public ResponseEntity<?> verPerfilPublico(Authentication auth, @PathVariable Long usuarioId) {
+        return ResponseEntity.ok(servicioSocial.obtenerPerfilPublico(auth.getName(), usuarioId));
+    }
+
+    @GetMapping("/amigos")
+    public ResponseEntity<?> misAmigos(Authentication auth) {
+        return ResponseEntity.ok(servicioSocial.listarAmigosYSolicitudes(auth.getName()));
+    }
+
+    @PostMapping("/amistad/solicitar/{receptorId}")
+    public ResponseEntity<?> solicitarAmistad(Authentication auth, @PathVariable Long receptorId) {
+        try {
+            return ResponseEntity.ok(servicioSocial.solicitarAmistad(auth.getName(), receptorId));
+        } catch (RuntimeException e) {
+            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+        }
+    }
+
+    @PutMapping("/amistad/{amistadId}/aceptar")
+    public ResponseEntity<?> aceptarAmistad(Authentication auth, @PathVariable Long amistadId) {
+        try {
+            return ResponseEntity.ok(servicioSocial.aceptarAmistad(auth.getName(), amistadId));
+        } catch (RuntimeException e) {
+            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+        }
+    }
+
+    @DeleteMapping("/amistad/{amistadId}")
+    public ResponseEntity<?> eliminarAmistad(Authentication auth, @PathVariable Long amistadId) {
+        try {
+            return ResponseEntity.ok(servicioSocial.eliminarAmistad(auth.getName(), amistadId));
+        } catch (RuntimeException e) {
+            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+        }
+    }
+
+    @PostMapping("/muro/{destinatarioId}")
+    public ResponseEntity<?> escribirMuro(Authentication auth,
+                                          @PathVariable Long destinatarioId,
+                                          @RequestBody Map<String, String> cuerpo) {
+        try {
+            return ResponseEntity.ok(servicioSocial.publicarEnMuro(auth.getName(), destinatarioId, cuerpo.get("texto")));
+        } catch (RuntimeException e) {
+            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+        }
+    }
+}
+
+
+
+==================== ARCHIVO: C:\Users\tony_\Proyectos\DeportEA-Match\Backend\backend\src\main\java\com\example\backend\controladores\ControladorUsuario.java ====================
+
+package com.example.backend.controladores;
+
+import com.example.backend.entidades.Usuario;
+import com.example.backend.servicios.ServicioUsuario;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.Authentication;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+
+@RestController
+@RequestMapping("/api/usuarios")
+public class ControladorUsuario {
+
+    @Autowired
+    private ServicioUsuario servicioUsuario;
+
+    // --- 1. ENDPOINTS CRUD BÃSICOS ---
+
+    // GET: Obtener todos los usuarios -> http://localhost:8080/api/usuarios
+    @GetMapping
+    public List<Usuario> listarUsuarios() {
+        return servicioUsuario.listarUsuarios();
+    }
+
+    // GET: Buscar usuario por ID -> http://localhost:8080/api/usuarios/1
+    @GetMapping("/{id}")
+    public Optional<Usuario> buscarPorId(@PathVariable Long id) {
+        return servicioUsuario.buscarPorId(id);
+    }
+
+    // POST: Crear o registrar un usuario -> http://localhost:8080/api/usuarios
+    @PostMapping
+    public Usuario guardarUsuario(@RequestBody Usuario usuario) {
+        return servicioUsuario.guardarUsuario(usuario);
+    }
+
+    // DELETE: Eliminar un usuario por ID -> http://localhost:8080/api/usuarios/1
+    @DeleteMapping("/{id}")
+    public void eliminarUsuario(@PathVariable Long id) {
+        servicioUsuario.eliminarUsuario(id);
+    }
+
+
+    // --- 2. ENDPOINTS DE BÃšSQUEDAS AVANZADAS ---
+
+    // GET: Buscar por correo -> http://localhost:8080/api/usuarios/correo?correo=test@test.com
+    @GetMapping("/correo")
+    public Optional<Usuario> buscarPorCorreo(@RequestParam String correo) {
+        return servicioUsuario.buscarPorCorreo(correo);
+    }
+
+    // GET: Buscar por nombre -> http://localhost:8080/api/usuarios/nombre?nombre=Carlos
+    @GetMapping("/nombre")
+    public List<Usuario> buscarPorNombre(@RequestParam String nombre) {
+        return servicioUsuario.buscarPorNombre(nombre);
+    }
+
+    // GET: Buscar por nivel deportivo -> http://localhost:8080/api/usuarios/nivel?nivelDeportivo=Avanzado
+    @GetMapping("/nivel")
+    public List<Usuario> buscarPorNivelDeportivo(@RequestParam String nivelDeportivo) {
+        return servicioUsuario.buscarPorNivelDeportivo(nivelDeportivo);
+    }
+
+    // GET: Buscar por edad exacta -> http://localhost:8080/api/usuarios/edad?edad=25
+    @GetMapping("/edad")
+    public List<Usuario> buscarPorEdad(@RequestParam Integer edad) {
+        return servicioUsuario.buscarPorEdad(edad);
+    }
+
+    // GET: Buscar por rango de edad -> http://localhost:8080/api/usuarios/edad-rango?min=18&max=30
+    @GetMapping("/edad-rango")
+    public List<Usuario> buscarPorRangoEdad(@RequestParam Integer min, @RequestParam Integer max) {
+        return servicioUsuario.buscarPorRangoEdad(min, max);
+    }
+
+    // GET: Buscar por rol -> http://localhost:8080/api/usuarios/rol?rol=USER
+    @GetMapping("/rol")
+    public List<Usuario> buscarPorRol(@RequestParam String rol) {
+        return servicioUsuario.buscarPorRol(rol);
+    }
+
+
+    // --- 3. ENDPOINTS DE PERFIL Y ESTADÃSTICAS DEL USUARIO AUTENTICADO (JWT) ---
+
+    // GET: Obtener perfil propio (CU 02) -> http://localhost:8080/api/usuarios/perfil
+    @GetMapping("/perfil")
+    public ResponseEntity<?> obtenerMiPerfil(Authentication auth) {
+        return ResponseEntity.ok(servicioUsuario.obtenerPerfilPorCorreo(auth.getName()));
+    }
+
+    // PUT: Actualizar perfil propio y foto LOB (RF 2 / CU 02) -> http://localhost:8080/api/usuarios/perfil
+    @PutMapping("/perfil")
+    public ResponseEntity<?> actualizarPerfil(Authentication auth, @RequestBody Map<String, Object> datos) {
+        return ResponseEntity.ok(servicioUsuario.actualizarPerfil(auth.getName(), datos));
+    }
+
+    // GET: Obtener estadÃ­sticas y alertas (RF 9 / RF 10 / CU 08) -> http://localhost:8080/api/usuarios/estadisticas
+    @GetMapping("/estadisticas")
+    public ResponseEntity<?> obtenerEstadisticas(Authentication auth) {
+        return ResponseEntity.ok(servicioUsuario.obtenerEstadisticas(auth.getName()));
+    }
+    // DELETE: Eliminar cuenta propia -> http://localhost:8080/api/usuarios/perfil
+    @DeleteMapping("/perfil")
+    public ResponseEntity<?> eliminarMiPerfil(Authentication auth) {
+        servicioUsuario.eliminarMiPerfil(auth.getName());
+        return ResponseEntity.ok(Map.of("mensaje", "Cuenta eliminada correctamente"));
+    }
+}
+
+
+==================== ARCHIVO: C:\Users\tony_\Proyectos\DeportEA-Match\Backend\backend\src\main\java\com\example\backend\controladores\ControladorValoracion.java ====================
+
+package com.example.backend.controladores;
+
+import com.example.backend.entidades.Valoracion;
+import com.example.backend.servicios.ServicioValoracion;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.Authentication;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+
+@RestController
+@RequestMapping("/api/valoraciones")
+public class ControladorValoracion {
+
+    @Autowired
+    private ServicioValoracion servicioValoracion;
+
+    // --- CRUD BÃSICO ---
+    @GetMapping
+    public List<Valoracion> listarValoraciones() {
+        return servicioValoracion.listarValoraciones();
+    }
+
+    @GetMapping("/{id}")
+    public Optional<Valoracion> buscarPorId(@PathVariable Long id) {
+        return servicioValoracion.buscarPorId(id);
+    }
+
+    @PostMapping
+    public Valoracion guardarValoracion(@RequestBody Valoracion valoracion) {
+        return servicioValoracion.guardarValoracion(valoracion);
+    }
+
+    @DeleteMapping("/{id}")
+    public void eliminarValoracion(@PathVariable Long id) {
+        servicioValoracion.eliminarValoracion(id);
+    }
+
+    // --- BÃšSQUEDAS AVANZADAS ---
+    @GetMapping("/evaluado/{evaluadoId}")
+    public List<Valoracion> buscarPorEvaluado(@PathVariable Long evaluadoId) {
+        return servicioValoracion.buscarPorEvaluado(evaluadoId);
+    }
+
+    @GetMapping("/evaluador/{evaluadorId}")
+    public List<Valoracion> buscarPorEvaluador(@PathVariable Long evaluadorId) {
+        return servicioValoracion.buscarPorEvaluador(evaluadorId);
+    }
+
+    @GetMapping("/evento/{eventoId}")
+    public List<Valoracion> buscarPorEvento(@PathVariable Long eventoId) {
+        return servicioValoracion.buscarPorEvento(eventoId);
+    }
+
+    @GetMapping("/puntuacion")
+    public List<Valoracion> buscarPorPuntuacion(@RequestParam Integer puntuacion) {
+        return servicioValoracion.buscarPorPuntuacion(puntuacion);
+    }
+
+    // --- ENDPOINT AUTENTICADO VALORACIÃ“N Y DENUNCIA (RF 8, RF 11, RN 6, RN 8, CU 07) ---
+
+    @PostMapping("/emitir")
+    public ResponseEntity<?> emitirValoracion(Authentication auth, @RequestBody Map<String, Object> datos) {
+        try {
+            Long evaluadoId = Long.valueOf(datos.get("evaluadoId").toString());
+            Long eventoId = Long.valueOf(datos.get("eventoId").toString());
+            Integer puntuacion = Integer.valueOf(datos.get("puntuacion").toString());
+            String nota = datos.get("nota") != null ? datos.get("nota").toString() : "";
+            Boolean esDenuncia = datos.get("esDenuncia") != null && Boolean.parseBoolean(datos.get("esDenuncia").toString());
+
+            Valoracion guardada = servicioValoracion.emitirValoracion(
+                    auth.getName(), evaluadoId, eventoId, puntuacion, nota, esDenuncia);
+            return ResponseEntity.status(HttpStatus.CREATED).body(guardada);
+        } catch (RuntimeException e) {
+            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+        }
+    }
+}
+
+
+==================== ARCHIVO: C:\Users\tony_\Proyectos\DeportEA-Match\Backend\backend\src\main\java\com\example\backend\entidades\Amistad.java ====================
+
+package com.example.backend.entidades;
+
+import jakarta.persistence.*;
+import java.time.LocalDateTime;
+
+@Entity
+@Table(
+        name = "amistades",
+        uniqueConstraints = @UniqueConstraint(columnNames = {"id_solicitante", "id_receptor"})
+)
+public class Amistad {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @ManyToOne(fetch = FetchType.EAGER)
+    @JoinColumn(name = "id_solicitante", nullable = false)
+    private Usuario solicitante;
+
+    @ManyToOne(fetch = FetchType.EAGER)
+    @JoinColumn(name = "id_receptor", nullable = false)
+    private Usuario receptor;
+
+    @Column(nullable = false, length = 30)
+    private String estado = "PENDIENTE"; // PENDIENTE, ACEPTADA
+
+    @Column(name = "fecha_solicitud", nullable = false)
+    private LocalDateTime fechaSolicitud = LocalDateTime.now();
+
+    public Amistad() {}
+
+    public Long getId() { return id; }
+    public void setId(Long id) { this.id = id; }
+
+    public Usuario getSolicitante() { return solicitante; }
+    public void setSolicitante(Usuario solicitante) { this.solicitante = solicitante; }
+
+    public Usuario getReceptor() { return receptor; }
+    public void setReceptor(Usuario receptor) { this.receptor = receptor; }
+
+    public String getEstado() { return estado; }
+    public void setEstado(String estado) { this.estado = estado; }
+
+    public LocalDateTime getFechaSolicitud() { return fechaSolicitud; }
+    public void setFechaSolicitud(LocalDateTime fechaSolicitud) { this.fechaSolicitud = fechaSolicitud; }
+}
+
+
+
+==================== ARCHIVO: C:\Users\tony_\Proyectos\DeportEA-Match\Backend\backend\src\main\java\com\example\backend\entidades\Comentario.java ====================
+
+package com.example.backend.entidades;
+
+import com.fasterxml.jackson.annotation.JsonIgnore;
+import jakarta.persistence.*;
+import java.time.LocalDateTime;
+
+@Entity
+@Table(name = "comentarios")
+public class Comentario {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @Lob
+    @Column(nullable = false, columnDefinition = "TEXT")
+    private String texto;
+
+    @Column(name = "fecha_publicacion", nullable = false)
+    private LocalDateTime fechaPublicacion = LocalDateTime.now();
+
+    // Usuario que escribe el comentario (EAGER para que Jackson siempre serialice su nombre)
+    @ManyToOne(fetch = FetchType.EAGER)
+    @JoinColumn(name = "id_usuario", nullable = false)
+    private Usuario usuario;
+
+    // Evento al que pertenece el comentario
+    @JsonIgnore
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "id_evento", nullable = false)
+    private Evento evento;
+
+    // Constructor vacÃ­o obligatorio por JPA
+    public Comentario() {
+    }
+
+    // Constructor principal
+    public Comentario(String texto, Usuario usuario, Evento evento) {
+        this.texto = texto;
+        this.usuario = usuario;
+        this.evento = evento;
+        this.fechaPublicacion = LocalDateTime.now();
+    }
+
+    // Getters y Setters
+    public Long getId() { return id; }
+    public void setId(Long id) { this.id = id; }
+
+    public String getTexto() { return texto; }
+    public void setTexto(String texto) { this.texto = texto; }
+
+    public LocalDateTime getFechaPublicacion() { return fechaPublicacion; }
+    public void setFechaPublicacion(LocalDateTime fechaPublicacion) { this.fechaPublicacion = fechaPublicacion; }
+
+    public Usuario getUsuario() { return usuario; }
+    public void setUsuario(Usuario usuario) { this.usuario = usuario; }
+
+    public Evento getEvento() { return evento; }
+    public void setEvento(Evento evento) { this.evento = evento; }
+}
+
+
+==================== ARCHIVO: C:\Users\tony_\Proyectos\DeportEA-Match\Backend\backend\src\main\java\com\example\backend\entidades\Evento.java ====================
+
+package com.example.backend.entidades;
+
+import jakarta.persistence.*;
+import java.time.LocalDateTime;
+
+@Entity
+@Table(name = "eventos")
+public class Evento {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @Column(nullable = false, length = 150)
+    private String titulo;
+
+    @Column(nullable = false, length = 100)
+    private String actividad;
+
+    @Column(name = "nivel_exigido", length = 50)
+    private String nivelExigido;
+
+    @Column(nullable = false)
+    private Integer vacantes;
+
+    @Column(nullable = false, length = 200)
+    private String ubicacion;
+
+    @Column(name = "fecha_evento", nullable = false)
+    private LocalDateTime fechaEvento;
+
+    @Column(nullable = false)
+    private Integer duracion; // DuraciÃ³n estimada en minutos
+
+    @Column(nullable = false, length = 50)
+    private String estado; // ACTIVO, COMPLETADO, CANCELADO
+
+    @Column(name = "aviso_cambio")
+    private String avisoCambio;
+
+    // RelaciÃ³n Many-to-One: Un evento es organizado por un Ãºnico usuario
+    @ManyToOne(fetch = FetchType.EAGER)
+    @JoinColumn(name = "id_organizador", nullable = false)
+    private Usuario organizador;
+
+    // Constructor vacÃ­o obligatorio por JPA/Hibernate
+    public Evento() {
+    }
+
+    // Constructor con parÃ¡metros principales
+    public Evento(String titulo, String actividad, String nivelExigido, Integer vacantes, String ubicacion, LocalDateTime fechaEvento, Integer duracion, String estado, Usuario organizador) {
+        this.titulo = titulo;
+        this.actividad = actividad;
+        this.nivelExigido = nivelExigido;
+        this.vacantes = vacantes;
+        this.ubicacion = ubicacion;
+        this.fechaEvento = fechaEvento;
+        this.duracion = duracion;
+        this.estado = estado;
+        this.organizador = organizador;
+    }
+
+    // Getters y Setters
+    public Long getId() { return id; }
+    public void setId(Long id) { this.id = id; }
+
+    public String getTitulo() { return titulo; }
+    public void setTitulo(String titulo) { this.titulo = titulo; }
+
+    public String getActividad() { return actividad; }
+    public void setActividad(String actividad) { this.actividad = actividad; }
+
+    public String getNivelExigido() { return nivelExigido; }
+    public void setNivelExigido(String nivelExigido) { this.nivelExigido = nivelExigido; }
+
+    public Integer getVacantes() { return vacantes; }
+    public void setVacantes(Integer vacantes) { this.vacantes = vacantes; }
+
+    public String getUbicacion() { return ubicacion; }
+    public void setUbicacion(String ubicacion) { this.ubicacion = ubicacion; }
+
+    public LocalDateTime getFechaEvento() { return fechaEvento; }
+    public void setFechaEvento(LocalDateTime fechaEvento) { this.fechaEvento = fechaEvento; }
+
+    public Integer getDuracion() { return duracion; }
+    public void setDuracion(Integer duracion) { this.duracion = duracion; }
+
+    public String getEstado() { return estado; }
+    public void setEstado(String estado) { this.estado = estado; }
+
+    public String getAvisoCambio() { return avisoCambio; }
+    public void setAvisoCambio(String avisoCambio) { this.avisoCambio = avisoCambio; }
+
+    public Usuario getOrganizador() { return organizador; }
+    public void setOrganizador(Usuario organizador) { this.organizador = organizador; }
+}
+
+
+==================== ARCHIVO: C:\Users\tony_\Proyectos\DeportEA-Match\Backend\backend\src\main\java\com\example\backend\entidades\MensajeAmigo.java ====================
+
+package com.example.backend.entidades;
+
+import jakarta.persistence.*;
+import java.time.LocalDateTime;
+
+@Entity
+@Table(name = "mensajes_amigos")
+public class MensajeAmigo {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @ManyToOne(fetch = FetchType.EAGER)
+    @JoinColumn(name = "id_autor", nullable = false)
+    private Usuario autor;
+
+    @ManyToOne(fetch = FetchType.EAGER)
+    @JoinColumn(name = "id_destinatario", nullable = false)
+    private Usuario destinatario;
+
+    @Lob
+    @Column(nullable = false, columnDefinition = "TEXT")
+    private String texto;
+
+    @Column(nullable = false)
+    private LocalDateTime fecha = LocalDateTime.now();
+
+    public MensajeAmigo() {}
+
+    public Long getId() { return id; }
+    public void setId(Long id) { this.id = id; }
+
+    public Usuario getAutor() { return autor; }
+    public void setAutor(Usuario autor) { this.autor = autor; }
+
+    public Usuario getDestinatario() { return destinatario; }
+    public void setDestinatario(Usuario destinatario) { this.destinatario = destinatario; }
+
+    public String getTexto() { return texto; }
+    public void setTexto(String texto) { this.texto = texto; }
+
+    public LocalDateTime getFecha() { return fecha; }
+    public void setFecha(LocalDateTime fecha) { this.fecha = fecha; }
+}
+
+
+==================== ARCHIVO: C:\Users\tony_\Proyectos\DeportEA-Match\Backend\backend\src\main\java\com\example\backend\entidades\Reserva.java ====================
+
+package com.example.backend.entidades;
+
+import jakarta.persistence.*;
+import java.time.LocalDateTime;
+
+@Entity
+@Table(
+        name = "reservas",
+        uniqueConstraints = @UniqueConstraint(columnNames = {"id_usuario", "id_evento"})
+)
+public class Reserva {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @Column(nullable = false, length = 50)
+    private String estado; // ACTIVA, CANCELADA
+
+    @Column(name = "fecha_reserva", nullable = false)
+    private LocalDateTime fechaReserva = LocalDateTime.now();
+
+    // RelaciÃ³n Many-to-One con Usuario (El usuario que hace la reserva)
+    @ManyToOne(fetch = FetchType.EAGER)
+    @JoinColumn(name = "id_usuario", nullable = false)
+    private Usuario usuario;
+
+    // RelaciÃ³n Many-to-One con Evento (El evento reservado)
+    @ManyToOne(fetch = FetchType.EAGER)
+    @JoinColumn(name = "id_evento", nullable = false)
+    private Evento evento;
+
+    // Constructor vacÃ­o obligatorio por JPA/Hibernate
+    public Reserva() {
+    }
+
+    // Constructor con parÃ¡metros principales
+    public Reserva(String estado, Usuario usuario, Evento evento) {
+        this.estado = estado;
+        this.usuario = usuario;
+        this.evento = evento;
+        this.fechaReserva = LocalDateTime.now();
+    }
+
+    // Getters y Setters
+    public Long getId() { return id; }
+    public void setId(Long id) { this.id = id; }
+
+    public String getEstado() { return estado; }
+    public void setEstado(String estado) { this.estado = estado; }
+
+    public LocalDateTime getFechaReserva() { return fechaReserva; }
+    public void setFechaReserva(LocalDateTime fechaReserva) { this.fechaReserva = fechaReserva; }
+
+    public Usuario getUsuario() { return usuario; }
+    public void setUsuario(Usuario usuario) { this.usuario = usuario; }
+
+    public Evento getEvento() { return evento; }
+    public void setEvento(Evento evento) { this.evento = evento; }
+}
+
+
+==================== ARCHIVO: C:\Users\tony_\Proyectos\DeportEA-Match\Backend\backend\src\main\java\com\example\backend\entidades\Usuario.java ====================
+
+package com.example.backend.entidades;
+
+import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.fasterxml.jackson.annotation.JsonProperty;
+import jakarta.persistence.*;
+import java.time.LocalDateTime;
+
+@Entity
+@Table(name = "usuarios")
+public class Usuario {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @Column(nullable = false, length = 100)
+    private String nombre;
+
+    @Column(nullable = false, unique = true, length = 150)
+    private String correo;
+
+    @JsonProperty(access = JsonProperty.Access.WRITE_ONLY)
+    @Column(nullable = false, length = 255)
+    private String contrasena;
+
+    @Lob
+    @Column(columnDefinition = "TEXT")
+    private String biografia;
+
+    @Column(name = "nivel_deportivo", length = 50)
+    private String nivelDeportivo;
+
+    // NUEVO CAMPO EDAD
+    @Column(name = "edad")
+    private Integer edad;
+
+    @Column(nullable = false, length = 50)
+    private String rol;
+
+    @JsonIgnore
+    @Lob
+    @Column(name = "foto_perfil", columnDefinition = "LONGBLOB")
+    private byte[] fotoPerfil;
+
+    @Column(name = "fecha_registro", nullable = false)
+    private LocalDateTime fechaRegistro = LocalDateTime.now();
+
+    @Column(name = "estado_cuenta")
+    private String estadoCuenta = "ACTIVA";
+
+    // Constructor vacÃ­o obligatorio por JPA/Hibernate
+    public Usuario() {
+    }
+
+    // Constructor actualizado con la edad
+    public Usuario(String nombre, String correo, String contrasena, String biografia, String nivelDeportivo, Integer edad, String rol, byte[] fotoPerfil) {
+        this.nombre = nombre;
+        this.correo = correo;
+        this.contrasena = contrasena;
+        this.biografia = biografia;
+        this.nivelDeportivo = nivelDeportivo;
+        this.edad = edad;
+        this.rol = rol;
+        this.estadoCuenta = "ACTIVA";
+        this.fotoPerfil = fotoPerfil;
+        this.fechaRegistro = LocalDateTime.now();
+    }
+
+    // Getters y Setters
+    public Long getId() { return id; }
+    public void setId(Long id) { this.id = id; }
+
+    public String getNombre() { return nombre; }
+    public void setNombre(String nombre) { this.nombre = nombre; }
+
+    public String getCorreo() { return correo; }
+    public void setCorreo(String correo) { this.correo = correo; }
+
+    public String getContrasena() { return contrasena; }
+    public void setContrasena(String contrasena) { this.contrasena = contrasena; }
+
+    public String getBiografia() { return biografia; }
+    public void setBiografia(String biografia) { this.biografia = biografia; }
+
+    public String getNivelDeportivo() { return nivelDeportivo; }
+    public void setNivelDeportivo(String nivelDeportivo) { this.nivelDeportivo = nivelDeportivo; }
+
+    public Integer getEdad() { return edad; }
+    public void setEdad(Integer edad) { this.edad = edad; }
+
+    public String getRol() { return rol; }
+    public void setRol(String rol) { this.rol = rol; }
+
+    public byte[] getFotoPerfil() { return fotoPerfil; }
+    public void setFotoPerfil(byte[] fotoPerfil) { this.fotoPerfil = fotoPerfil; }
+
+    public LocalDateTime getFechaRegistro() { return fechaRegistro; }
+    public void setFechaRegistro(LocalDateTime fechaRegistro) { this.fechaRegistro = fechaRegistro; }
+
+    public String getEstadoCuenta() { return estadoCuenta; }
+    public void setEstadoCuenta(String estadoCuenta) { this.estadoCuenta = estadoCuenta; }
+}
+
+
+==================== ARCHIVO: C:\Users\tony_\Proyectos\DeportEA-Match\Backend\backend\src\main\java\com\example\backend\entidades\Valoracion.java ====================
+
+package com.example.backend.entidades;
+
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import jakarta.persistence.*;
+import java.time.LocalDateTime;
+
+@Entity
+@Table(
+        name = "valoraciones",
+        uniqueConstraints = @UniqueConstraint(columnNames = {"id_evaluador", "id_evaluado", "id_evento"})
+)
+public class Valoracion {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @Column(nullable = false)
+    private Integer puntuacion; // De 1 a 5 estrellas
+
+    @Lob
+    @Column(columnDefinition = "TEXT")
+    private String nota; // ReseÃ±a o motivo de denuncia
+
+    @Column(name = "fecha_valoracion", nullable = false)
+    private LocalDateTime fechaValoracion = LocalDateTime.now();
+
+    @Column(name = "es_denuncia")
+    private Boolean esDenuncia = false;
+
+    // Usuario que emite la valoraciÃ³n
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "id_evaluador", nullable = false)
+    @JsonIgnoreProperties({"hibernateLazyInitializer", "handler"})
+    private Usuario evaluador;
+
+    // Usuario que recibe la valoraciÃ³n
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "id_evaluado", nullable = false)
+    @JsonIgnoreProperties({"hibernateLazyInitializer", "handler"})
+    private Usuario evaluado;
+
+    // Evento en el cual se realiza la valoraciÃ³n
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "id_evento", nullable = false)
+    @JsonIgnoreProperties({"hibernateLazyInitializer", "handler"})
+    private Evento evento;
+
+    // Constructor vacÃ­o obligatorio por JPA
+    public Valoracion() {
+    }
+
+    // Constructor principal
+    public Valoracion(Integer puntuacion, String nota, Usuario evaluador, Usuario evaluado, Evento evento) {
+        this.puntuacion = puntuacion;
+        this.nota = nota;
+        this.evaluador = evaluador;
+        this.evaluado = evaluado;
+        this.evento = evento;
+        this.fechaValoracion = LocalDateTime.now();
+    }
+
+    // Getters y Setters
+    public Long getId() { return id; }
+    public void setId(Long id) { this.id = id; }
+
+    public Integer getPuntuacion() { return puntuacion; }
+    public void setPuntuacion(Integer puntuacion) { this.puntuacion = puntuacion; }
+
+    public String getNota() { return nota; }
+    public void setNota(String nota) { this.nota = nota; }
+
+    public LocalDateTime getFechaValoracion() { return fechaValoracion; }
+    public void setFechaValoracion(LocalDateTime fechaValoracion) { this.fechaValoracion = fechaValoracion; }
+
+    public Boolean getEsDenuncia() { return esDenuncia; }
+    public void setEsDenuncia(Boolean esDenuncia) { this.esDenuncia = esDenuncia; }
+
+    public Usuario getEvaluador() { return evaluador; }
+    public void setEvaluador(Usuario evaluador) { this.evaluador = evaluador; }
+
+    public Usuario getEvaluado() { return evaluado; }
+    public void setEvaluado(Usuario evaluado) { this.evaluado = evaluado; }
+
+    public Evento getEvento() { return evento; }
+    public void setEvento(Evento evento) { this.evento = evento; }
+}
+
+
+==================== ARCHIVO: C:\Users\tony_\Proyectos\DeportEA-Match\Backend\backend\src\main\java\com\example\backend\repositorios\RepositorioAmistad.java ====================
+
+package com.example.backend.repositorios;
+
+import com.example.backend.entidades.Amistad;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+import java.util.List;
+import java.util.Optional;
+
+public interface RepositorioAmistad extends JpaRepository<Amistad, Long> {
+
+    @Query("SELECT a FROM Amistad a WHERE (a.solicitante.id = :u1 AND a.receptor.id = :u2) OR (a.solicitante.id = :u2 AND a.receptor.id = :u1)")
+    Optional<Amistad> buscarRelacionEntre(@Param("u1") Long u1, @Param("u2") Long u2);
+
+    List<Amistad> findByReceptorIdAndEstado(Long receptorId, String estado);
+
+    @Query("SELECT a FROM Amistad a WHERE (a.solicitante.id = :uid OR a.receptor.id = :uid) AND a.estado = 'ACEPTADA'")
+    List<Amistad> buscarAmigosAceptados(@Param("uid") Long uid);
+}
+
+
+==================== ARCHIVO: C:\Users\tony_\Proyectos\DeportEA-Match\Backend\backend\src\main\java\com\example\backend\repositorios\RepositorioComentario.java ====================
+
+package com.example.backend.repositorios;
+
+import com.example.backend.entidades.Comentario;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.stereotype.Repository;
+
+import java.util.List;
+
+@Repository
+public interface RepositorioComentario extends JpaRepository<Comentario, Long> {
+
+    // Buscar todos los comentarios de un evento ordenados cronolÃ³gicamente (del mÃ¡s antiguo al mÃ¡s nuevo)
+    List<Comentario> findByEventoIdOrderByFechaPublicacionAsc(Long eventoId);
+
+    // Buscar todos los comentarios escritos por un usuario en concreto
+    List<Comentario> findByUsuarioId(Long usuarioId);
+}
+
+
+==================== ARCHIVO: C:\Users\tony_\Proyectos\DeportEA-Match\Backend\backend\src\main\java\com\example\backend\repositorios\RepositorioEvento.java ====================
+
+package com.example.backend.repositorios;
+
+import com.example.backend.entidades.Evento;
+import jakarta.persistence.LockModeType;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+import org.springframework.stereotype.Repository;
+
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Optional;
+
+@Repository
+public interface RepositorioEvento extends JpaRepository<Evento, Long> {
+
+    // Buscar eventos segÃºn su estado (ACTIVO, COMPLETADO, CANCELADO)
+    List<Evento> findByEstado(String estado);
+
+    // Buscar eventos por tipo de actividad (ej: "FÃºtbol", "PÃ¡del", "Running")
+    List<Evento> findByActividad(String actividad);
+
+    // Buscar eventos por ubicaciÃ³n o ciudad (permite buscar trozos sin importar mayÃºsculas/minÃºsculas)
+    List<Evento> findByUbicacionContainingIgnoreCase(String ubicacion);
+
+    // Buscar eventos por nivel exigido (ej: "Principiante", "Intermedio", "Avanzado")
+    List<Evento> findByNivelExigido(String nivelExigido);
+
+    // Buscar los eventos creados por un organizador especÃ­fico
+    List<Evento> findByOrganizadorId(Long organizadorId);
+
+    // Buscar los eventos creados por un organizador ordenados del mÃ¡s reciente al mÃ¡s antiguo
+    List<Evento> findByOrganizadorIdOrderByFechaEventoDesc(Long organizadorId);
+
+    // Buscar eventos cuya fecha sea posterior a la actual (prÃ³ximos eventos disponibles)
+    List<Evento> findByFechaEventoAfter(LocalDateTime fechaActual);
+
+    // Bloqueo pesimista para evitar que dos usuarios reserven a la vez la Ãºltima plaza (RN 1)
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT e FROM Evento e WHERE e.id = :id")
+    Optional<Evento> findByIdConBloqueo(@Param("id") Long id);
+
+    // BÃºsqueda combinada con filtros opcionales y ocultando eventos pasados (RF 4 y RN 5)
+    @Query("SELECT e FROM Evento e WHERE e.estado = 'ACTIVO' AND e.fechaEvento > :ahora " +
+            "AND (:actividad IS NULL OR LOWER(e.actividad) LIKE LOWER(CONCAT('%', :actividad, '%'))) " +
+            "AND (:ubicacion IS NULL OR LOWER(e.ubicacion) LIKE LOWER(CONCAT('%', :ubicacion, '%'))) " +
+            "AND (:nivel IS NULL OR e.nivelExigido = :nivel) " +
+            "AND (:soloConPlazas = false OR e.vacantes > 0) " +
+            "ORDER BY e.fechaEvento ASC")
+    List<Evento> buscarEventosFiltrados(@Param("ahora") LocalDateTime ahora,
+                                        @Param("actividad") String actividad,
+                                        @Param("ubicacion") String ubicacion,
+                                        @Param("nivel") String nivel,
+                                        @Param("soloConPlazas") boolean soloConPlazas);
+}
+
+
+==================== ARCHIVO: C:\Users\tony_\Proyectos\DeportEA-Match\Backend\backend\src\main\java\com\example\backend\repositorios\RepositorioMensajeAmigo.java ====================
+
+package com.example.backend.repositorios;
+
+import com.example.backend.entidades.MensajeAmigo;
+import org.springframework.data.jpa.repository.JpaRepository;
+import java.util.List;
+
+public interface RepositorioMensajeAmigo extends JpaRepository<MensajeAmigo, Long> {
+    List<MensajeAmigo> findByDestinatarioIdOrderByFechaAsc(Long destinatarioId);
+}
+
+
+==================== ARCHIVO: C:\Users\tony_\Proyectos\DeportEA-Match\Backend\backend\src\main\java\com\example\backend\repositorios\RepositorioReserva.java ====================
+
+package com.example.backend.repositorios;
+
+import com.example.backend.entidades.Reserva;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.stereotype.Repository;
+
+import java.util.List;
+import java.util.Optional;
+
+@Repository
+public interface RepositorioReserva extends JpaRepository<Reserva, Long> {
+
+    // Buscar todas las reservas realizadas por un usuario especÃ­fico (sus partidos apuntados)
+    List<Reserva> findByUsuarioId(Long usuarioId);
+
+    // Buscar todas las reservas de un evento especÃ­fico (la lista de participantes de un partido)
+    List<Reserva> findByEventoId(Long eventoId);
+
+    // Comprobar si un usuario ya estÃ¡ apuntado a un evento concreto (vital para evitar doble reserva)
+    Optional<Reserva> findByUsuarioIdAndEventoId(Long usuarioId, Long eventoId);
+
+    // ComprobaciÃ³n rÃ¡pida booleana de reserva existente
+    boolean existsByUsuarioIdAndEventoId(Long usuarioId, Long eventoId);
+
+    // Buscar reservas segÃºn su estado (ACTIVA, CANCELADA)
+    List<Reserva> findByEstado(String estado);
+}
+
+
+==================== ARCHIVO: C:\Users\tony_\Proyectos\DeportEA-Match\Backend\backend\src\main\java\com\example\backend\repositorios\RepositorioUsuario.java ====================
+
+package com.example.backend.repositorios;
+
+import com.example.backend.entidades.Usuario;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.stereotype.Repository;
+
+import java.util.List;
+import java.util.Optional;
+
+@Repository
+public interface RepositorioUsuario extends JpaRepository<Usuario, Long> {
+
+    // Buscar usuario por correo (para login y registro)
+    Optional<Usuario> findByCorreo(String correo);
+
+    // Comprobar si un correo ya existe antes de registrar (CU 01)
+    boolean existsByCorreo(String correo);
+
+    // Buscar usuarios por nombre (o parte del nombre)
+    List<Usuario> findByNombreContainingIgnoreCase(String nombre);
+
+    // Buscar usuarios segÃºn su nivel deportivo
+    List<Usuario> findByNivelDeportivo(String nivelDeportivo);
+
+    // Buscar usuarios por una edad exacta
+    List<Usuario> findByEdad(Integer edad);
+
+    // Buscar usuarios dentro de un rango de edad (ej: de 18 a 35 aÃ±os)
+    List<Usuario> findByEdadBetween(Integer edadMin, Integer edadMax);
+
+    // Buscar usuarios por rol (ej: "USUARIO", "ADMIN")
+    List<Usuario> findByRol(String rol);
+}
+
+
+==================== ARCHIVO: C:\Users\tony_\Proyectos\DeportEA-Match\Backend\backend\src\main\java\com\example\backend\repositorios\RepositorioValoracion.java ====================
+
+package com.example.backend.repositorios;
+
+import com.example.backend.entidades.Valoracion;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+import org.springframework.stereotype.Repository;
+
+import java.util.List;
+
+@Repository
+public interface RepositorioValoracion extends JpaRepository<Valoracion, Long> {
+
+    // Buscar todas las valoraciones que ha recibido un usuario (para mostrar en su perfil pÃºblico)
+    List<Valoracion> findByEvaluadoId(Long evaluadoId);
+
+    // Buscar las valoraciones que ha emitido un usuario evaluador
+    List<Valoracion> findByEvaluadorId(Long evaluadorId);
+
+    // Buscar valoraciones asociadas a un evento en particular
+    List<Valoracion> findByEventoId(Long eventoId);
+
+    // Buscar valoraciones que tengan una puntuaciÃ³n exacta (ej: todas las de 5 estrellas)
+    List<Valoracion> findByPuntuacion(Integer puntuacion);
+
+    // Evitar que un usuario valore dos veces a la misma persona en el mismo evento (RN 6)
+    boolean existsByEvaluadorIdAndEvaluadoIdAndEventoId(Long evaluadorId, Long evaluadoId, Long eventoId);
+
+    // Contar en cuÃ¡ntos eventos distintos ha sido denunciado un usuario (RN 8)
+    @Query("SELECT COUNT(DISTINCT v.evento.id) FROM Valoracion v WHERE v.evaluado.id = :usuarioId AND v.esDenuncia = true")
+    long contarDenunciasDistintas(@Param("usuarioId") Long usuarioId);
+}
+
+
+==================== ARCHIVO: C:\Users\tony_\Proyectos\DeportEA-Match\Backend\backend\src\main\java\com\example\backend\seguridad\JwtFilter.java ====================
+
+package com.example.backend.seguridad;
+
+import jakarta.servlet.FilterChain;
+import jakarta.servlet.ServletException;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.stereotype.Component;
+import org.springframework.web.filter.OncePerRequestFilter;
+
+import java.io.IOException;
+import java.util.Collections;
+
+@Component
+public class JwtFilter extends OncePerRequestFilter {
+
+    @Autowired
+    private JwtUtil jwtUtil;
+
+    @Override
+    protected void doFilterInternal(HttpServletRequest request,
+                                    HttpServletResponse response,
+                                    FilterChain filterChain) throws ServletException, IOException {
+
+        String authHeader = request.getHeader("Authorization");
+
+        if (authHeader != null && authHeader.startsWith("Bearer ")) {
+            String token = authHeader.substring(7);
+            if (jwtUtil.validarToken(token)) {
+                String correo = jwtUtil.extraerCorreo(token);
+                UsernamePasswordAuthenticationToken auth =
+                        new UsernamePasswordAuthenticationToken(correo, null, Collections.emptyList());
+                SecurityContextHolder.getContext().setAuthentication(auth);
+            }
+        }
+
+        filterChain.doFilter(request, response);
+    }
+}
+
+
+==================== ARCHIVO: C:\Users\tony_\Proyectos\DeportEA-Match\Backend\backend\src\main\java\com\example\backend\seguridad\JwtUtil.java ====================
+
+package com.example.backend.seguridad;
+
+import io.jsonwebtoken.Claims;
+import io.jsonwebtoken.Jwts;
+import io.jsonwebtoken.SignatureAlgorithm;
+import io.jsonwebtoken.security.Keys;
+import org.springframework.stereotype.Component;
+
+import java.security.Key;
+import java.util.Date;
+
+@Component
+public class JwtUtil {
+
+    // Clave secreta de al menos 32 caracteres para firmar los tokens
+    private static final String CLAVE_SECRETA = "claveMasSeguraQueLaBibliotecaDelVatican0";
+    private static final long TIEMPO_EXPIRACION = 86_400_000L; // 24 horas
+
+    private Key getSigningKey() {
+        return Keys.hmacShaKeyFor(CLAVE_SECRETA.getBytes());
+    }
+
+    public String generarToken(String correo) {
+        return Jwts.builder()
+                .setSubject(correo)
+                .setIssuedAt(new Date())
+                .setExpiration(new Date(System.currentTimeMillis() + TIEMPO_EXPIRACION))
+                .signWith(getSigningKey(), SignatureAlgorithm.HS256)
+                .compact();
+    }
+
+    public String extraerCorreo(String token) {
+        return extraerClaims(token).getSubject();
+    }
+
+    public boolean validarToken(String token) {
+        try {
+            Claims claims = extraerClaims(token);
+            return !claims.getExpiration().before(new Date());
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    private Claims extraerClaims(String token) {
+        return Jwts.parserBuilder()
+                .setSigningKey(getSigningKey())
+                .build()
+                .parseClaimsJws(token)
+                .getBody();
+    }
+}
+
+
+==================== ARCHIVO: C:\Users\tony_\Proyectos\DeportEA-Match\Backend\backend\src\main\java\com\example\backend\seguridad\SecurityConfig.java ====================
+
+package com.example.backend.seguridad;
+
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
+import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
+import org.springframework.security.config.http.SessionCreationPolicy;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
+
+@Configuration
+@EnableWebSecurity
+public class SecurityConfig {
+
+    @Autowired
+    private JwtFilter jwtFilter;
+
+    @Bean
+    public PasswordEncoder passwordEncoder() {
+        return new BCryptPasswordEncoder();
+    }
+
+    @Bean
+    public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
+        http
+                .csrf(AbstractHttpConfigurer::disable)
+                .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                .authorizeHttpRequests(auth -> auth
+                        // Rutas pÃºblicas para registrarse e iniciar sesiÃ³n (CU01)
+                        .requestMatchers("/api/auth/**", "/error").permitAll()
+                        // Todas las demÃ¡s peticiones exigen estar autenticado con token JWT
+                        .anyRequest().authenticated()
+                )
+                .addFilterBefore(jwtFilter, UsernamePasswordAuthenticationFilter.class);
+
+        return http.build();
+    }
+}
+
+
+==================== ARCHIVO: C:\Users\tony_\Proyectos\DeportEA-Match\Backend\backend\src\main\java\com\example\backend\servicios\ServicioComentario.java ====================
+
+package com.example.backend.servicios;
+
+import com.example.backend.entidades.Comentario;
+import com.example.backend.entidades.Evento;
+import com.example.backend.entidades.Reserva;
+import com.example.backend.entidades.Usuario;
+import com.example.backend.repositorios.RepositorioComentario;
+import com.example.backend.repositorios.RepositorioEvento;
+import com.example.backend.repositorios.RepositorioReserva;
+import com.example.backend.repositorios.RepositorioUsuario;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Service;
+
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Optional;
+
+@Service
+public class ServicioComentario {
+
+    @Autowired
+    private RepositorioComentario repositorioComentario;
+
+    @Autowired
+    private RepositorioUsuario repositorioUsuario;
+
+    @Autowired
+    private RepositorioEvento repositorioEvento;
+
+    @Autowired
+    private RepositorioReserva repositorioReserva;
+
+    // --- 1. MÃ‰TODOS CRUD BÃSICOS ---
+
+    public List<Comentario> listarComentarios() {
+        return repositorioComentario.findAll();
+    }
+
+    public Optional<Comentario> buscarPorId(Long id) {
+        return repositorioComentario.findById(id);
+    }
+
+    public Comentario guardarComentario(Comentario comentario) {
+        return repositorioComentario.save(comentario);
+    }
+
+    public void eliminarComentario(Long id) {
+        repositorioComentario.deleteById(id);
+    }
+
+    // --- 2. BÃšSQUEDAS AVANZADAS ---
+
+    public List<Comentario> buscarPorEventoOrdenados(Long eventoId) {
+        return repositorioComentario.findByEventoIdOrderByFechaPublicacionAsc(eventoId);
+    }
+
+    public List<Comentario> buscarPorUsuario(Long usuarioId) {
+        return repositorioComentario.findByUsuarioId(usuarioId);
+    }
+
+    // --- 3. PUBLICACIÃ“N VALIDADA EN TABLÃ“N DEL EVENTO (RF 7 / CU 06) ---
+
+    public Comentario publicarComentarioAutenticado(Long eventoId, String correoUsuario, String texto) {
+        // CU 06 (Alternativa): Impedir mensajes vacÃ­os
+        if (texto == null || texto.trim().isEmpty()) {
+            throw new RuntimeException("El comentario no puede estar vacÃ­o");
+        }
+
+        Usuario usuario = repositorioUsuario.findByCorreo(correoUsuario)
+                .orElseThrow(() -> new RuntimeException("Usuario no encontrado"));
+
+        Evento evento = repositorioEvento.findById(eventoId)
+                .orElseThrow(() -> new RuntimeException("Evento no encontrado"));
+
+        // CU 06 (PrecondiciÃ³n): Debe ser el organizador o tener una reserva activa en el evento
+        boolean esOrganizador = evento.getOrganizador().getId().equals(usuario.getId());
+        Optional<Reserva> reserva = repositorioReserva.findByUsuarioIdAndEventoId(usuario.getId(), eventoId);
+        boolean estaInscrito = reserva.isPresent() && "ACTIVA".equalsIgnoreCase(reserva.get().getEstado());
+
+        if (!esOrganizador && !estaInscrito) {
+            throw new RuntimeException("Solo el organizador o los participantes inscritos pueden comentar en este evento");
+        }
+
+        Comentario comentario = new Comentario();
+        comentario.setUsuario(usuario);
+        comentario.setEvento(evento);
+        comentario.setTexto(texto.trim());
+        comentario.setFechaPublicacion(LocalDateTime.now());
+
+        return repositorioComentario.save(comentario);
+    }
+}
+
+
+==================== ARCHIVO: C:\Users\tony_\Proyectos\DeportEA-Match\Backend\backend\src\main\java\com\example\backend\servicios\ServicioEmail.java ====================
+
+package com.example.backend.servicios;
+
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.mail.SimpleMailMessage;
+import org.springframework.mail.javamail.JavaMailSender;
+import org.springframework.stereotype.Service;
+
+@Service
+public class ServicioEmail {
+
+    @Autowired(required = false)
+    private JavaMailSender mailSender;
+
+    public boolean enviarCodigoVerificacion(String destinatario, String nombre, String codigo) {
+        System.out.println(">>> [VERIFICACIÃ“N REGISTRO] Correo: " + destinatario + " | CÃ³digo: " + codigo);
+        if (mailSender == null) {
+            return false;
+        }
+        try {
+            SimpleMailMessage mensaje = new SimpleMailMessage();
+            mensaje.setTo(destinatario);
+            mensaje.setSubject("CÃ³digo de verificaciÃ³n - DeportEA Match");
+            mensaje.setText(
+                    "Â¡Hola " + nombre + "!\n\n" +
+                            "Para activar tu cuenta en DeportEA Match, introduce el siguiente cÃ³digo de verificaciÃ³n en la aplicaciÃ³n:\n\n" +
+                            "CÃ“DIGO: " + codigo + "\n\n" +
+                            "Si no has solicitado este registro, ignora este mensaje.\n\n" +
+                            "Un saludo,\nEl equipo de DeportEA Match"
+            );
+            mailSender.send(mensaje);
+            return true;
+        } catch (Exception e) {
+            System.out.println("Aviso: No se pudo enviar el correo de verificaciÃ³n: " + e.getMessage());
+            return false;
+        }
+    }
+
+    public boolean enviarRecuperacionContrasena(String destinatario, String nombre, String claveTemporal) {
+        System.out.println(">>> [RECUPERAR CLAVE] Correo: " + destinatario + " | Clave temporal: " + claveTemporal);
+        if (mailSender == null) {
+            return false;
+        }
+        try {
+            SimpleMailMessage mensaje = new SimpleMailMessage();
+            mensaje.setTo(destinatario);
+            mensaje.setSubject("RecuperaciÃ³n de contraseÃ±a - DeportEA Match");
+            mensaje.setText(
+                    "Hola " + nombre + ",\n\n" +
+                            "Has solicitado restablecer tu contraseÃ±a en DeportEA Match.\n" +
+                            "Tu nueva contraseÃ±a temporal es:\n\n" +
+                            claveTemporal + "\n\n" +
+                            "Inicia sesiÃ³n con ella y podrÃ¡s cambiarla desde tu perfil cuando quieras.\n\n" +
+                            "Un saludo,\nEl equipo de DeportEA Match"
+            );
+            mailSender.send(mensaje);
+            return true;
+        } catch (Exception e) {
+            System.out.println("Aviso: No se pudo enviar el correo de recuperaciÃ³n: " + e.getMessage());
+            return false;
+        }
+    }
+}
+
+
+==================== ARCHIVO: C:\Users\tony_\Proyectos\DeportEA-Match\Backend\backend\src\main\java\com\example\backend\servicios\ServicioEvento.java ====================
+
+package com.example.backend.servicios;
+
+import com.example.backend.entidades.Evento;
+import com.example.backend.entidades.Reserva;
+import com.example.backend.entidades.Usuario;
+import com.example.backend.repositorios.RepositorioEvento;
+import com.example.backend.repositorios.RepositorioReserva;
+import com.example.backend.repositorios.RepositorioUsuario;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Optional;
+
+@Service
+public class ServicioEvento {
+
+    @Autowired
+    private RepositorioEvento repositorioEvento;
+
+    @Autowired
+    private RepositorioUsuario repositorioUsuario;
+
+    @Autowired
+    private RepositorioReserva repositorioReserva;
+
+    // --- 1. MÃ‰TODOS CRUD BÃSICOS ---
+
+    public List<Evento> listarEventos() {
+        return repositorioEvento.findAll();
+    }
+
+    public Optional<Evento> buscarPorId(Long id) {
+        return repositorioEvento.findById(id);
+    }
+
+    public Evento guardarEvento(Evento evento) {
+        return repositorioEvento.save(evento);
+    }
+
+    public void eliminarEvento(Long id) {
+        repositorioEvento.deleteById(id);
+    }
+
+    // --- 2. BÃšSQUEDAS AVANZADAS ---
+
+    public List<Evento> buscarPorEstado(String estado) {
+        return repositorioEvento.findByEstado(estado);
+    }
+
+    public List<Evento> buscarPorActividad(String actividad) {
+        return repositorioEvento.findByActividad(actividad);
+    }
+
+    public List<Evento> buscarPorUbicacion(String ubicacion) {
+        return repositorioEvento.findByUbicacionContainingIgnoreCase(ubicacion);
+    }
+
+    public List<Evento> buscarPorNivelExigido(String nivelExigido) {
+        return repositorioEvento.findByNivelExigido(nivelExigido);
+    }
+
+    public List<Evento> buscarPorOrganizador(Long organizadorId) {
+        return repositorioEvento.findByOrganizadorId(organizadorId);
+    }
+
+    public List<Evento> buscarProximosEventos(LocalDateTime fechaActual) {
+        return repositorioEvento.findByFechaEventoAfter(fechaActual);
+    }
+
+    // --- 3. LÃ“GICA DE NEGOCIO Y ENDPOINTS AUTENTICADOS (CU 03, CU 04, RF 3, RF 4, RN 3, RN 4, RN 5, RN 8) ---
+
+    public List<Evento> filtrarEventosDisponibles(String actividad, String ubicacion, String nivel, boolean soloConPlazas) {
+        String actFiltro = (actividad != null && !actividad.isBlank()) ? actividad : null;
+        String ubiFiltro = (ubicacion != null && !ubicacion.isBlank()) ? ubicacion : null;
+        String nivFiltro = (nivel != null && !nivel.isBlank() && !"Todos".equalsIgnoreCase(nivel)) ? nivel : null;
+
+        // RN 5: Oculta eventos cuya fecha/hora ya ha pasado
+        return repositorioEvento.buscarEventosFiltrados(LocalDateTime.now(), actFiltro, ubiFiltro, nivFiltro, soloConPlazas);
+    }
+
+    public Evento crearEventoAutenticado(String correoOrganizador, Evento evento) {
+        Usuario organizador = repositorioUsuario.findByCorreo(correoOrganizador)
+                .orElseThrow(() -> new RuntimeException("Usuario organizador no encontrado"));
+
+        // RN 8: Si la cuenta estÃ¡ en revisiÃ³n o bloqueada no puede crear nuevos eventos
+        if (!"ACTIVA".equalsIgnoreCase(organizador.getEstadoCuenta())) {
+            throw new RuntimeException("Tu cuenta se encuentra en revisiÃ³n o bloqueada y no puede crear eventos");
+        }
+
+        // CU 04: Validar campos obligatorios y fecha futura
+        if (evento.getFechaEvento() == null || !evento.getFechaEvento().isAfter(LocalDateTime.now())) {
+            throw new RuntimeException("La fecha del evento debe ser posterior al momento actual");
+        }
+        if (evento.getVacantes() == null || evento.getVacantes() <= 0) {
+            throw new RuntimeException("El evento debe tener al menos 1 plaza disponible");
+        }
+
+        evento.setOrganizador(organizador);
+        evento.setEstado("ACTIVO");
+        evento.setAvisoCambio(null);
+        return repositorioEvento.save(evento);
+    }
+
+    @Transactional
+    public Evento modificarEventoAutenticado(Long eventoId, String correoUsuario, Evento datosActualizados) {
+        Evento evento = repositorioEvento.findById(eventoId)
+                .orElseThrow(() -> new RuntimeException("Evento no encontrado"));
+
+        // RN 3 y Feedback: Verificar en el servidor que quien modifica es el organizador real
+        if (!evento.getOrganizador().getCorreo().equalsIgnoreCase(correoUsuario)) {
+            throw new RuntimeException("No tienes permisos para modificar este evento");
+        }
+
+        if (datosActualizados.getTitulo() != null) evento.setTitulo(datosActualizados.getTitulo());
+        if (datosActualizados.getActividad() != null) evento.setActividad(datosActualizados.getActividad());
+        if (datosActualizados.getNivelExigido() != null) evento.setNivelExigido(datosActualizados.getNivelExigido());
+        if (datosActualizados.getVacantes() != null) evento.setVacantes(datosActualizados.getVacantes());
+        if (datosActualizados.getUbicacion() != null) evento.setUbicacion(datosActualizados.getUbicacion());
+        if (datosActualizados.getFechaEvento() != null) evento.setFechaEvento(datosActualizados.getFechaEvento());
+        if (datosActualizados.getDuracion() != null) evento.setDuracion(datosActualizados.getDuracion());
+
+        // RF 10 / CU 08: Registrar aviso para los participantes inscritos
+        evento.setAvisoCambio("El organizador ha modificado los detalles de este evento.");
+        return repositorioEvento.save(evento);
+    }
+
+    @Transactional
+    public Evento cancelarEventoAutenticado(Long eventoId, String correoUsuario) {
+        Evento evento = repositorioEvento.findById(eventoId)
+                .orElseThrow(() -> new RuntimeException("Evento no encontrado"));
+
+        // RN 3 y Feedback: Verificar en el servidor que es el organizador
+        if (!evento.getOrganizador().getCorreo().equalsIgnoreCase(correoUsuario)) {
+            throw new RuntimeException("No tienes permisos para cancelar este evento");
+        }
+
+        // RN 4 (excepciÃ³n organizador) y RN 7: Cancelar evento, avisar y liberar reservas activas
+        evento.setEstado("CANCELADO");
+        evento.setAvisoCambio("El evento ha sido cancelado por el organizador.");
+
+        List<Reserva> reservas = repositorioReserva.findByEventoId(eventoId);
+        for (Reserva r : reservas) {
+            if ("ACTIVA".equalsIgnoreCase(r.getEstado())) {
+                r.setEstado("CANCELADA");
+                repositorioReserva.save(r);
+            }
+        }
+
+        return repositorioEvento.save(evento);
+    }
+}
+
+
+==================== ARCHIVO: C:\Users\tony_\Proyectos\DeportEA-Match\Backend\backend\src\main\java\com\example\backend\servicios\ServicioReserva.java ====================
+
+package com.example.backend.servicios;
+
+import com.example.backend.entidades.Evento;
+import com.example.backend.entidades.Reserva;
+import com.example.backend.entidades.Usuario;
+import com.example.backend.repositorios.RepositorioEvento;
+import com.example.backend.repositorios.RepositorioReserva;
+import com.example.backend.repositorios.RepositorioUsuario;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Optional;
+
+@Service
+public class ServicioReserva {
+
+    @Autowired
+    private RepositorioReserva repositorioReserva;
+
+    @Autowired
+    private RepositorioEvento repositorioEvento;
+
+    @Autowired
+    private RepositorioUsuario repositorioUsuario;
+
+    // --- 1. MÃ‰TODOS CRUD BÃSICOS ---
+
+    public List<Reserva> listarReservas() {
+        return repositorioReserva.findAll();
+    }
+
+    public Optional<Reserva> buscarPorId(Long id) {
+        return repositorioReserva.findById(id);
+    }
+
+    public Reserva guardarReserva(Reserva reserva) {
+        return repositorioReserva.save(reserva);
+    }
+
+    public void eliminarReserva(Long id) {
+        repositorioReserva.deleteById(id);
+    }
+
+    // --- 2. BÃšSQUEDAS AVANZADAS ---
+
+    public List<Reserva> buscarPorUsuario(Long usuarioId) {
+        return repositorioReserva.findByUsuarioId(usuarioId);
+    }
+
+    public List<Reserva> buscarPorEvento(Long eventoId) {
+        return repositorioReserva.findByEventoId(eventoId);
+    }
+
+    public Optional<Reserva> buscarPorUsuarioYEvento(Long usuarioId, Long eventoId) {
+        return repositorioReserva.findByUsuarioIdAndEventoId(usuarioId, eventoId);
+    }
+
+    public List<Reserva> buscarPorEstado(String estado) {
+        return repositorioReserva.findByEstado(estado);
+    }
+
+    // --- 3. LÃ“GICA DE INSCRIPCIÃ“N Y CANCELACIÃ“N CON REGLAS DE NEGOCIO (CU 03, RN 1, RN 2, RN 4, RN 5) ---
+
+    @Transactional
+    public Reserva inscribirseAEvento(Long eventoId, String correoUsuario) {
+        Usuario usuario = repositorioUsuario.findByCorreo(correoUsuario)
+                .orElseThrow(() -> new RuntimeException("Usuario no encontrado"));
+
+        if ("BLOQUEADA".equalsIgnoreCase(usuario.getEstadoCuenta())) {
+            throw new RuntimeException("Tu cuenta estÃ¡ bloqueada y no puede realizar reservas");
+        }
+
+        // RN 1: Bloqueo pesimista en BD para evitar que dos usuarios ocupen la Ãºltima plaza a la vez
+        Evento evento = repositorioEvento.findByIdConBloqueo(eventoId)
+                .orElseThrow(() -> new RuntimeException("Evento no encontrado"));
+
+        // RN 5: Comprobar que el evento estÃ¡ activo y no ha empezado
+        if (!"ACTIVO".equalsIgnoreCase(evento.getEstado()) ||
+                evento.getFechaEvento() == null ||
+                !evento.getFechaEvento().isAfter(LocalDateTime.now())) {
+            throw new RuntimeException("Este evento ya ha comenzado, ha finalizado o no estÃ¡ disponible");
+        }
+
+        // RN 1: Comprobar aforo disponible
+        if (evento.getVacantes() == null || evento.getVacantes() <= 0) {
+            throw new RuntimeException("No quedan plazas disponibles en este evento");
+        }
+
+        // Evitar inscripciÃ³n duplicada en el mismo evento
+        Optional<Reserva> reservaPrevia = repositorioReserva.findByUsuarioIdAndEventoId(usuario.getId(), eventoId);
+        if (reservaPrevia.isPresent() && "ACTIVA".equalsIgnoreCase(reservaPrevia.get().getEstado())) {
+            throw new RuntimeException("Ya estÃ¡s inscrito en este evento");
+        }
+
+        // RN 2: Comprobar colisiÃ³n horaria con otras reservas activas del usuario
+        LocalDateTime inicioNuevo = evento.getFechaEvento();
+        LocalDateTime finNuevo = inicioNuevo.plusMinutes(evento.getDuracion() != null ? evento.getDuracion() : 60);
+
+        List<Reserva> misReservas = repositorioReserva.findByUsuarioId(usuario.getId());
+        for (Reserva r : misReservas) {
+            if ("ACTIVA".equalsIgnoreCase(r.getEstado()) && !r.getEvento().getId().equals(eventoId)) {
+                LocalDateTime inicioExistente = r.getEvento().getFechaEvento();
+                int duracionExistente = r.getEvento().getDuracion() != null ? r.getEvento().getDuracion() : 60;
+                LocalDateTime finExistente = inicioExistente.plusMinutes(duracionExistente);
+
+                boolean haySolapamiento = inicioNuevo.isBefore(finExistente) && finNuevo.isAfter(inicioExistente);
+                if (haySolapamiento) {
+                    throw new RuntimeException("ColisiÃ³n horaria: ya tienes otro evento reservado en esa franja horaria");
+                }
+            }
+        }
+
+        // Descontar 1 plaza vacante
+        evento.setVacantes(evento.getVacantes() - 1);
+        repositorioEvento.save(evento);
+
+        // Si habÃ­a una reserva previa cancelada, la reactivamos para respetar la restricciÃ³n UNIQUE(id_usuario, id_evento)
+        Reserva reserva = reservaPrevia.orElse(new Reserva());
+        reserva.setUsuario(usuario);
+        reserva.setEvento(evento);
+        reserva.setEstado("ACTIVA");
+        reserva.setFechaReserva(LocalDateTime.now());
+
+        return repositorioReserva.save(reserva);
+    }
+
+    @Transactional
+    public Reserva cancelarInscripcion(Long eventoId, String correoUsuario) {
+        Usuario usuario = repositorioUsuario.findByCorreo(correoUsuario)
+                .orElseThrow(() -> new RuntimeException("Usuario no encontrado"));
+
+        Evento evento = repositorioEvento.findByIdConBloqueo(eventoId)
+                .orElseThrow(() -> new RuntimeException("Evento no encontrado"));
+
+        Reserva reserva = repositorioReserva.findByUsuarioIdAndEventoId(usuario.getId(), eventoId)
+                .orElseThrow(() -> new RuntimeException("No tienes ninguna reserva en este evento"));
+
+        if (!"ACTIVA".equalsIgnoreCase(reserva.getEstado())) {
+            throw new RuntimeException("La reserva ya estaba cancelada");
+        }
+
+        // Bloquear cancelaciÃ³n si el evento ya ha comenzado o finalizado
+        if (evento.getFechaEvento() == null || !evento.getFechaEvento().isAfter(LocalDateTime.now())) {
+            throw new RuntimeException("No puedes cancelar la reserva de un evento que ya ha comenzado o finalizado");
+        }
+
+        // RN 4: El participante no puede cancelar si faltan menos de 2 horas para el inicio
+        if (LocalDateTime.now().plusHours(2).isAfter(evento.getFechaEvento())) {
+            throw new RuntimeException("No puedes cancelar tu inscripciÃ³n cuando faltan menos de 2 horas para el evento");
+        }
+
+        reserva.setEstado("CANCELADA");
+        evento.setVacantes(evento.getVacantes() + 1);
+        repositorioEvento.save(evento);
+
+        return repositorioReserva.save(reserva);
+    }
+}
+
+
+==================== ARCHIVO: C:\Users\tony_\Proyectos\DeportEA-Match\Backend\backend\src\main\java\com\example\backend\servicios\ServicioSocial.java ====================
+
+package com.example.backend.servicios;
+
+import com.example.backend.entidades.*;
+import com.example.backend.repositorios.*;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.LocalDateTime;
+import java.util.*;
+
+@Service
+@Transactional
+public class ServicioSocial {
+
+    @Autowired
+    private RepositorioUsuario repositorioUsuario;
+
+    @Autowired
+    private RepositorioEvento repositorioEvento;
+
+    @Autowired
+    private RepositorioReserva repositorioReserva;
+
+    @Autowired
+    private RepositorioValoracion repositorioValoracion;
+
+    @Autowired
+    private RepositorioAmistad repositorioAmistad;
+
+    @Autowired
+    private RepositorioMensajeAmigo repositorioMensajeAmigo;
+
+    public Map<String, Object> obtenerPerfilPublico(String correoActual, Long objetivoId) {
+        Usuario actual = repositorioUsuario.findByCorreo(correoActual)
+                .orElseThrow(() -> new RuntimeException("Usuario no encontrado"));
+        Usuario objetivo = repositorioUsuario.findById(objetivoId)
+                .orElseThrow(() -> new RuntimeException("Perfil no encontrado"));
+
+        List<Evento> creados = repositorioEvento.findByOrganizadorIdOrderByFechaEventoDesc(objetivoId);
+        long participados = repositorioReserva.findByUsuarioId(objetivoId).stream()
+                .filter(r -> "ACTIVA".equalsIgnoreCase(r.getEstado()))
+                .count();
+        List<Valoracion> valoraciones = repositorioValoracion.findByEvaluadoId(objetivoId);
+
+        String mediaTexto = "Nuevo";
+        if (!valoraciones.isEmpty()) {
+            double suma = valoraciones.stream().mapToInt(Valoracion::getPuntuacion).sum();
+            mediaTexto = String.format(Locale.US, "%.1f", suma / valoraciones.size());
+        }
+
+        List<Map<String, Object>> listaVal = new ArrayList<>();
+
+        for (Valoracion v : valoraciones) {
+            Map<String, Object> item = new HashMap<>();
+            item.put("id", v.getId());
+            item.put("puntuacion", v.getPuntuacion());
+            item.put("nota", v.getNota());
+            item.put("esDenuncia", v.getEsDenuncia());
+            item.put("evaluadorNombre", v.getEvaluador() != null ? v.getEvaluador().getNombre() : "CompaÃ±ero");
+            item.put("eventoTitulo", v.getEvento() != null ? v.getEvento().getTitulo() : "");
+            listaVal.add(item);
+        }
+
+        String estadoAmistad = "NINGUNA";
+        Long amistadId = null;
+
+        if (actual.getId().equals(objetivoId)) {
+            estadoAmistad = "YO";
+        } else {
+            Optional<Amistad> relOpt = repositorioAmistad.buscarRelacionEntre(actual.getId(), objetivoId);
+            if (relOpt.isPresent()) {
+                Amistad rel = relOpt.get();
+                amistadId = rel.getId();
+                if ("ACEPTADA".equalsIgnoreCase(rel.getEstado())) {
+                    estadoAmistad = "AMIGOS";
+                } else if (rel.getSolicitante().getId().equals(actual.getId())) {
+                    estadoAmistad = "PENDIENTE_ENVIADA";
+                } else {
+                    estadoAmistad = "PENDIENTE_RECIBIDA";
+                }
+            }
+        }
+
+        List<Map<String, Object>> mensajesMuro = new ArrayList<>();
+
+        if ("AMIGOS".equals(estadoAmistad) || "YO".equals(estadoAmistad)) {
+            for (MensajeAmigo m : repositorioMensajeAmigo.findByDestinatarioIdOrderByFechaAsc(objetivoId)) {
+                Map<String, Object> msg = new HashMap<>();
+                msg.put("id", m.getId());
+                msg.put("autorId", m.getAutor().getId());
+                msg.put("autorNombre", m.getAutor().getNombre());
+                msg.put("texto", m.getTexto());
+                msg.put("fecha", m.getFecha().toString());
+                mensajesMuro.add(msg);
+            }
+        }
+
+        Map<String, Object> res = new HashMap<>();
+        res.put("id", objetivo.getId());
+        res.put("nombre", objetivo.getNombre());
+        res.put("edad", objetivo.getEdad());
+        res.put("biografia", objetivo.getBiografia());
+        res.put("nivelDeportivo", objetivo.getNivelDeportivo());
+        res.put("fotoPerfilBase64", objetivo.getFotoPerfil() != null
+                ? Base64.getEncoder().encodeToString(objetivo.getFotoPerfil()) : null);
+        res.put("eventosCreados", creados.size());
+        res.put("eventosParticipados", participados);
+        res.put("valoracionMedia", mediaTexto);
+        res.put("totalValoraciones", valoraciones.size());
+        res.put("valoracionesRecibidas", listaVal);
+        res.put("estadoAmistad", estadoAmistad);
+        res.put("amistadId", amistadId);
+        res.put("mensajesMuro", mensajesMuro);
+
+        return res;
+    }
+
+    public Map<String, Object> solicitarAmistad(String correoActual, Long receptorId) {
+        Usuario actual = repositorioUsuario.findByCorreo(correoActual)
+                .orElseThrow(() -> new RuntimeException("Usuario no encontrado"));
+        Usuario receptor = repositorioUsuario.findById(receptorId)
+                .orElseThrow(() -> new RuntimeException("Usuario destino no encontrado"));
+
+        if (actual.getId().equals(receptorId)) {
+            throw new RuntimeException("No puedes enviarte una solicitud a ti mismo");
+        }
+
+        Optional<Amistad> existente = repositorioAmistad.buscarRelacionEntre(actual.getId(), receptorId);
+        if (existente.isPresent()) {
+            Amistad a = existente.get();
+            if ("PENDIENTE".equalsIgnoreCase(a.getEstado()) && a.getReceptor().getId().equals(actual.getId())) {
+                a.setEstado("ACEPTADA");
+                repositorioAmistad.save(a);
+                return Map.of("mensaje", "Â¡Ahora sois amigos!");
+            }
+            return Map.of("mensaje", "Ya existe una solicitud o amistad activa");
+        }
+
+        Amistad nueva = new Amistad();
+        nueva.setSolicitante(actual);
+        nueva.setReceptor(receptor);
+        nueva.setEstado("PENDIENTE");
+        nueva.setFechaSolicitud(LocalDateTime.now());
+        repositorioAmistad.save(nueva);
+
+        return Map.of("mensaje", "Solicitud de amistad enviada");
+    }
+
+    public Map<String, Object> aceptarAmistad(String correoActual, Long amistadId) {
+        Usuario actual = repositorioUsuario.findByCorreo(correoActual)
+                .orElseThrow(() -> new RuntimeException("Usuario no encontrado"));
+        Amistad amistad = repositorioAmistad.findById(amistadId)
+                .orElseThrow(() -> new RuntimeException("Solicitud no encontrada"));
+
+        if (!amistad.getReceptor().getId().equals(actual.getId())) {
+            throw new RuntimeException("No tienes permiso para aceptar esta solicitud");
+        }
+
+        amistad.setEstado("ACEPTADA");
+        repositorioAmistad.save(amistad);
+        return Map.of("mensaje", "Solicitud de amistad aceptada");
+    }
+
+    public Map<String, Object> eliminarAmistad(String correoActual, Long amistadId) {
+        Usuario actual = repositorioUsuario.findByCorreo(correoActual)
+                .orElseThrow(() -> new RuntimeException("Usuario no encontrado"));
+        Amistad amistad = repositorioAmistad.findById(amistadId)
+                .orElseThrow(() -> new RuntimeException("RelaciÃ³n no encontrada"));
+
+        if (!amistad.getSolicitante().getId().equals(actual.getId())
+                && !amistad.getReceptor().getId().equals(actual.getId())) {
+            throw new RuntimeException("No tienes permiso para modificar esta relaciÃ³n");
+        }
+
+        repositorioAmistad.delete(amistad);
+        return Map.of("mensaje", "RelaciÃ³n eliminada");
+    }
+
+    public Map<String, Object> listarAmigosYSolicitudes(String correoActual) {
+        Usuario actual = repositorioUsuario.findByCorreo(correoActual)
+                .orElseThrow(() -> new RuntimeException("Usuario no encontrado"));
+
+        List<Map<String, Object>> solicitudes = new ArrayList<>();
+
+        for (Amistad a : repositorioAmistad.findByReceptorIdAndEstado(actual.getId(), "PENDIENTE")) {
+            Map<String, Object> s = new HashMap<>();
+            s.put("amistadId", a.getId());
+            s.put("usuarioId", a.getSolicitante().getId());
+            s.put("nombre", a.getSolicitante().getNombre());
+            s.put("nivelDeportivo", a.getSolicitante().getNivelDeportivo());
+            solicitudes.add(s);
+        }
+
+        List<Map<String, Object>> amigos = new ArrayList<>();
+
+        for (Amistad a : repositorioAmistad.buscarAmigosAceptados(actual.getId())) {
+            Usuario otro = a.getSolicitante().getId().equals(actual.getId()) ? a.getReceptor() : a.getSolicitante();
+            Map<String, Object> f = new HashMap<>();
+            f.put("amistadId", a.getId());
+            f.put("usuarioId", otro.getId());
+            f.put("nombre", otro.getNombre());
+            f.put("nivelDeportivo", otro.getNivelDeportivo());
+            f.put("biografia", otro.getBiografia());
+            amigos.add(f);
+        }
+
+        return Map.of(
+                "solicitudesRecibidas", solicitudes,
+                "amigos", amigos
+        );
+    }
+
+    public Map<String, Object> publicarEnMuro(String correoActual, Long destinatarioId, String texto) {
+        if (texto == null || texto.trim().isEmpty()) {
+            throw new RuntimeException("El mensaje no puede estar vacÃ­o");
+        }
+        Usuario actual = repositorioUsuario.findByCorreo(correoActual)
+                .orElseThrow(() -> new RuntimeException("Usuario no encontrado"));
+        Usuario destinatario = repositorioUsuario.findById(destinatarioId)
+                .orElseThrow(() -> new RuntimeException("Usuario no encontrado"));
+
+        boolean esMismo = actual.getId().equals(destinatarioId);
+        Optional<Amistad> relOpt = repositorioAmistad.buscarRelacionEntre(actual.getId(), destinatarioId);
+        boolean sonAmigos = relOpt.isPresent() && "ACEPTADA".equalsIgnoreCase(relOpt.get().getEstado());
+
+        if (!esMismo && !sonAmigos) {
+            throw new RuntimeException("Solo puedes escribir en el muro de tus amigos");
+        }
+
+        MensajeAmigo msg = new MensajeAmigo();
+        msg.setAutor(actual);
+        msg.setDestinatario(destinatario);
+        msg.setTexto(texto.trim());
+        msg.setFecha(LocalDateTime.now());
+        repositorioMensajeAmigo.save(msg);
+
+        return Map.of("mensaje", "Comentario publicado");
+    }
+}
+
+
+==================== ARCHIVO: C:\Users\tony_\Proyectos\DeportEA-Match\Backend\backend\src\main\java\com\example\backend\servicios\ServicioUsuario.java ====================
+
+package com.example.backend.servicios;
+
+import com.example.backend.entidades.Comentario;
+import com.example.backend.entidades.Evento;
+import com.example.backend.entidades.Reserva;
+import com.example.backend.entidades.Usuario;
+import com.example.backend.entidades.Valoracion;
+import com.example.backend.repositorios.*;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.LocalDateTime;
+import java.util.*;
+
+@Service
+public class ServicioUsuario {
+
+    @Autowired
+    private RepositorioUsuario repositorioUsuario;
+
+    @Autowired
+    private RepositorioEvento repositorioEvento;
+
+    @Autowired
+    private RepositorioReserva repositorioReserva;
+
+    @Autowired
+    private RepositorioValoracion repositorioValoracion;
+
+    @Autowired
+    private RepositorioComentario repositorioComentario;
+
+    @Autowired
+    private PasswordEncoder passwordEncoder;
+
+    @Autowired
+    private RepositorioAmistad repositorioAmistad;
+
+    @Autowired
+    private RepositorioMensajeAmigo repositorioMensajeAmigo;
+
+    // --- 1. MÃ‰TODOS CRUD BÃSICOS ---
+
+    public List<Usuario> listarUsuarios() {
+        return repositorioUsuario.findAll();
+    }
+
+    public Optional<Usuario> buscarPorId(Long id) {
+        return repositorioUsuario.findById(id);
+    }
+
+    public Usuario guardarUsuario(Usuario usuario) {
+        if (usuario.getContrasena() != null && !usuario.getContrasena().startsWith("$2a$")) {
+            usuario.setContrasena(passwordEncoder.encode(usuario.getContrasena()));
+        }
+        if (usuario.getFechaRegistro() == null) {
+            usuario.setFechaRegistro(LocalDateTime.now());
+        }
+        if (usuario.getEstadoCuenta() == null || usuario.getEstadoCuenta().isEmpty()) {
+            usuario.setEstadoCuenta("ACTIVA");
+        }
+        return repositorioUsuario.save(usuario);
+    }
+
+    public void eliminarUsuario(Long id) {
+        repositorioUsuario.deleteById(id);
+    }
+
+    // --- 2. MÃ‰TODOS DE BÃšSQUEDAS AVANZADAS ---
+
+    public Optional<Usuario> buscarPorCorreo(String correo) {
+        return repositorioUsuario.findByCorreo(correo);
+    }
+
+    public List<Usuario> buscarPorNombre(String nombre) {
+        return repositorioUsuario.findByNombreContainingIgnoreCase(nombre);
+    }
+
+    public List<Usuario> buscarPorNivelDeportivo(String nivelDeportivo) {
+        return repositorioUsuario.findByNivelDeportivo(nivelDeportivo);
+    }
+
+    public List<Usuario> buscarPorEdad(Integer edad) {
+        return repositorioUsuario.findByEdad(edad);
+    }
+
+    public List<Usuario> buscarPorRangoEdad(Integer min, Integer max) {
+        return repositorioUsuario.findByEdadBetween(min, max);
+    }
+
+    public List<Usuario> buscarPorRol(String rol) {
+        return repositorioUsuario.findByRol(rol);
+    }
+
+    // --- 3. MÃ‰TODOS PARA PERFIL AUTENTICADO Y ESTADÃSTICAS (JWT - CU 02 / CU 08) ---
+    @Transactional(readOnly = true)
+    public Map<String, Object> obtenerPerfilPorCorreo(String correo) {
+        Usuario usuario = repositorioUsuario.findByCorreo(correo)
+                .orElseThrow(() -> new RuntimeException("Usuario no encontrado"));
+        return construirRespuestaPerfil(usuario);
+    }
+
+    @Transactional
+    public Map<String, Object> actualizarPerfil(String correo, Map<String, Object> datos) {
+        Usuario usuario = repositorioUsuario.findByCorreo(correo)
+                .orElseThrow(() -> new RuntimeException("Usuario no encontrado"));
+
+        if (datos.containsKey("nombre") && datos.get("nombre") != null) {
+            usuario.setNombre((String) datos.get("nombre"));
+        }
+        if (datos.containsKey("edad") && datos.get("edad") != null) {
+            usuario.setEdad(Integer.valueOf(datos.get("edad").toString()));
+        }
+        if (datos.containsKey("biografia")) {
+            usuario.setBiografia((String) datos.get("biografia"));
+        }
+        if (datos.containsKey("nivelDeportivo")) {
+            usuario.setNivelDeportivo((String) datos.get("nivelDeportivo"));
+        }
+        if (datos.containsKey("fotoPerfilBase64") && datos.get("fotoPerfilBase64") != null) {
+            String base64 = (String) datos.get("fotoPerfilBase64");
+            if (!base64.isEmpty()) {
+                usuario.setFotoPerfil(Base64.getDecoder().decode(base64));
+            }
+        }
+
+        Usuario actualizado = repositorioUsuario.save(usuario);
+        return construirRespuestaPerfil(actualizado);
+    }
+
+    @Transactional
+    public void eliminarMiPerfil(String correo) {
+        Usuario usuario = repositorioUsuario.findByCorreo(correo)
+                .orElseThrow(() -> new RuntimeException("Usuario no encontrado"));
+        Long uid = usuario.getId();
+
+        // 1. Eliminar comentarios, valoraciones y reservas del usuario
+        repositorioComentario.deleteAll(repositorioComentario.findByUsuarioId(uid));
+        repositorioValoracion.deleteAll(repositorioValoracion.findByEvaluadorId(uid));
+        repositorioValoracion.deleteAll(repositorioValoracion.findByEvaluadoId(uid));
+        repositorioReserva.deleteAll(repositorioReserva.findByUsuarioId(uid));
+
+        // 2. Eliminar dependencias y eventos creados por el usuario
+        List<Evento> creados = repositorioEvento.findByOrganizadorIdOrderByFechaEventoDesc(uid);
+        for (Evento ev : creados) {
+            repositorioComentario.deleteAll(repositorioComentario.findByEventoIdOrderByFechaPublicacionAsc(ev.getId()));
+            repositorioValoracion.deleteAll(repositorioValoracion.findByEventoId(ev.getId()));
+            repositorioReserva.deleteAll(repositorioReserva.findByEventoId(ev.getId()));
+        }
+        repositorioEvento.deleteAll(creados);
+
+        // 3. Limpiar mensajes de muro y amistades antes de borrar el usuario
+        repositorioMensajeAmigo.deleteAll(
+                repositorioMensajeAmigo.findAll().stream()
+                        .filter(m -> (m.getAutor() != null && m.getAutor().getId().equals(usuario.getId()))
+                                || (m.getDestinatario() != null && m.getDestinatario().getId().equals(usuario.getId())))
+                        .toList()
+        );
+        repositorioAmistad.deleteAll(
+                repositorioAmistad.findAll().stream()
+                        .filter(a -> (a.getSolicitante() != null && a.getSolicitante().getId().equals(usuario.getId()))
+                                || (a.getReceptor() != null && a.getReceptor().getId().equals(usuario.getId())))
+                        .toList()
+        );
+
+        // 4. Eliminar el usuario
+        repositorioUsuario.delete(usuario);
+    }
+
+    @Transactional(readOnly = true)
+    public Map<String, Object> obtenerEstadisticas(String correo) {
+        Usuario usuario = repositorioUsuario.findByCorreo(correo)
+                .orElseThrow(() -> new RuntimeException("Usuario no encontrado"));
+
+        LocalDateTime ahora = LocalDateTime.now();
+
+        List<Evento> creados = repositorioEvento.findByOrganizadorIdOrderByFechaEventoDesc(usuario.getId());
+        long creadosAbiertos = creados.stream()
+                .filter(e -> "ACTIVO".equalsIgnoreCase(e.getEstado()) && !eventoHaFinalizado(e, ahora))
+                .count();
+
+        List<Reserva> reservas = repositorioReserva.findByUsuarioId(usuario.getId());
+        List<Reserva> reservasActivas = reservas.stream()
+                .filter(r -> "ACTIVA".equalsIgnoreCase(r.getEstado()))
+                .toList();
+        long inscritosAbiertos = reservasActivas.stream()
+                .filter(r -> r.getEvento() != null
+                        && "ACTIVO".equalsIgnoreCase(r.getEvento().getEstado())
+                        && !eventoHaFinalizado(r.getEvento(), ahora))
+                .count();
+
+        List<Valoracion> valoraciones = repositorioValoracion.findByEvaluadoId(usuario.getId());
+
+        String mediaTexto = "Nuevo";
+        if (!valoraciones.isEmpty()) {
+            double suma = valoraciones.stream().mapToInt(Valoracion::getPuntuacion).sum();
+            mediaTexto = String.format(Locale.US, "%.1f", suma / valoraciones.size());
+        }
+
+        List<Map<String, Object>> listaValoraciones = new ArrayList<>();
+        for (Valoracion v : valoraciones) {
+            Map<String, Object> item = new HashMap<>();
+            item.put("id", v.getId());
+            item.put("puntuacion", v.getPuntuacion());
+            item.put("nota", v.getNota());
+            item.put("esDenuncia", v.getEsDenuncia());
+            item.put("evaluadorNombre", v.getEvaluador() != null ? v.getEvaluador().getNombre() : "CompaÃ±ero");
+            item.put("eventoTitulo", v.getEvento() != null ? v.getEvento().getTitulo() : "");
+            item.put("fecha", v.getFechaValoracion() != null ? v.getFechaValoracion().toString() : "");
+            listaValoraciones.add(item);
+        }
+
+        List<String> notificaciones = new ArrayList<>();
+        Set<Long> eventosRevisados = new HashSet<>();
+
+        for (Reserva r : reservas) {
+            if (r.getEvento() != null) {
+                String aviso = r.getEvento().getAvisoCambio();
+                if (aviso != null && !aviso.isEmpty()) {
+                    notificaciones.add("âš ï¸ " + r.getEvento().getTitulo() + ": " + aviso);
+                }
+                if ("ACTIVA".equalsIgnoreCase(r.getEstado()) && eventosRevisados.add(r.getEvento().getId())) {
+                    List<Comentario> coms = repositorioComentario.findByEventoIdOrderByFechaPublicacionAsc(r.getEvento().getId());
+                    for (Comentario c : coms) {
+                        if (c.getUsuario() != null && !c.getUsuario().getId().equals(usuario.getId())) {
+                            notificaciones.add("ðŸ’¬ " + r.getEvento().getTitulo() + " (" + c.getUsuario().getNombre() + "): " + c.getTexto());
+                        }
+                    }
+                }
+            }
+        }
+
+        for (Evento evCreado : creados) {
+            if ("ACTIVO".equalsIgnoreCase(evCreado.getEstado()) && eventosRevisados.add(evCreado.getId())) {
+                List<Comentario> coms = repositorioComentario.findByEventoIdOrderByFechaPublicacionAsc(evCreado.getId());
+                for (Comentario c : coms) {
+                    if (c.getUsuario() != null && !c.getUsuario().getId().equals(usuario.getId())) {
+                        notificaciones.add("ðŸ’¬ " + evCreado.getTitulo() + " (" + c.getUsuario().getNombre() + "): " + c.getTexto());
+                    }
+                }
+            }
+        }
+
+        for (var sol : repositorioAmistad.findByReceptorIdAndEstado(usuario.getId(), "PENDIENTE")) {
+            notificaciones.add("ðŸ¤ Solicitud de amistad de " + sol.getSolicitante().getNombre());
+        }
+
+        Map<String, Object> resumen = new HashMap<>();
+        resumen.put("eventosCreados", creados.size());
+        resumen.put("eventosCreadosAbiertos", creadosAbiertos);
+        resumen.put("eventosParticipados", reservasActivas.size());
+        resumen.put("eventosParticipadosAbiertos", inscritosAbiertos);
+        resumen.put("valoracionMedia", mediaTexto);
+        resumen.put("totalValoraciones", valoraciones.size());
+        resumen.put("valoracionesRecibidas", listaValoraciones);
+        resumen.put("estadoCuenta", usuario.getEstadoCuenta());
+        resumen.put("notificaciones", notificaciones);
+
+        return resumen;
+    }
+
+    private boolean eventoHaFinalizado(Evento e, LocalDateTime ahora) {
+        if (e.getFechaEvento() == null) return false;
+        int duracion = e.getDuracion() != null ? e.getDuracion() : 60;
+        return ahora.isAfter(e.getFechaEvento().plusMinutes(duracion));
+    }
+
+    private Map<String, Object> construirRespuestaPerfil(Usuario usuario) {
+        Map<String, Object> perfil = new HashMap<>();
+        perfil.put("id", usuario.getId());
+        perfil.put("nombre", usuario.getNombre());
+        perfil.put("correo", usuario.getCorreo());
+        perfil.put("edad", usuario.getEdad());
+        perfil.put("biografia", usuario.getBiografia());
+        perfil.put("nivelDeportivo", usuario.getNivelDeportivo());
+        perfil.put("rol", usuario.getRol());
+        perfil.put("estadoCuenta", usuario.getEstadoCuenta());
+        perfil.put("fechaRegistro", usuario.getFechaRegistro());
+        if (usuario.getFotoPerfil() != null) {
+            perfil.put("fotoPerfilBase64", Base64.getEncoder().encodeToString(usuario.getFotoPerfil()));
+        } else {
+            perfil.put("fotoPerfilBase64", null);
+        }
+        return perfil;
+    }
+}
+
+
+==================== ARCHIVO: C:\Users\tony_\Proyectos\DeportEA-Match\Backend\backend\src\main\java\com\example\backend\servicios\ServicioValoracion.java ====================
+
+package com.example.backend.servicios;
+
+import com.example.backend.entidades.Evento;
+import com.example.backend.entidades.Usuario;
+import com.example.backend.entidades.Valoracion;
+import com.example.backend.repositorios.RepositorioEvento;
+import com.example.backend.repositorios.RepositorioUsuario;
+import com.example.backend.repositorios.RepositorioValoracion;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Optional;
+
+@Service
+public class ServicioValoracion {
+
+    @Autowired
+    private RepositorioValoracion repositorioValoracion;
+
+    @Autowired
+    private RepositorioUsuario repositorioUsuario;
+
+    @Autowired
+    private RepositorioEvento repositorioEvento;
+
+    // --- 1. MÃ‰TODOS CRUD BÃSICOS ---
+
+    public List<Valoracion> listarValoraciones() {
+        return repositorioValoracion.findAll();
+    }
+
+    public Optional<Valoracion> buscarPorId(Long id) {
+        return repositorioValoracion.findById(id);
+    }
+
+    public Valoracion guardarValoracion(Valoracion valoracion) {
+        return repositorioValoracion.save(valoracion);
+    }
+
+    public void eliminarValoracion(Long id) {
+        repositorioValoracion.deleteById(id);
+    }
+
+    // --- 2. BÃšSQUEDAS AVANZADAS ---
+
+    public List<Valoracion> buscarPorEvaluado(Long evaluadoId) {
+        return repositorioValoracion.findByEvaluadoId(evaluadoId);
+    }
+
+    public List<Valoracion> buscarPorEvaluador(Long evaluadorId) {
+        return repositorioValoracion.findByEvaluadorId(evaluadorId);
+    }
+
+    public List<Valoracion> buscarPorEvento(Long eventoId) {
+        return repositorioValoracion.findByEventoId(eventoId);
+    }
+
+    public List<Valoracion> buscarPorPuntuacion(Integer puntuacion) {
+        return repositorioValoracion.findByPuntuacion(puntuacion);
+    }
+
+    // --- 3. VALORAR Y DENUNCIAR CON REGLAS DE NEGOCIO (RF 8, RF 11, RN 6, RN 8, CU 07) ---
+
+    @Transactional
+    public Valoracion emitirValoracion(String correoEvaluador, Long evaluadoId, Long eventoId,
+                                       Integer puntuacion, String nota, Boolean esDenuncia) {
+        Usuario evaluador = repositorioUsuario.findByCorreo(correoEvaluador)
+                .orElseThrow(() -> new RuntimeException("Usuario evaluador no encontrado"));
+
+        Usuario evaluado = repositorioUsuario.findById(evaluadoId)
+                .orElseThrow(() -> new RuntimeException("Usuario evaluado no encontrado"));
+
+        Evento evento = repositorioEvento.findById(eventoId)
+                .orElseThrow(() -> new RuntimeException("Evento no encontrado"));
+
+        if (evaluador.getId().equals(evaluado.getId())) {
+            throw new RuntimeException("No puedes valorarte a ti mismo");
+        }
+
+        // RN 6: Solo se puede valorar una vez finalizado el evento
+        int duracionMin = evento.getDuracion() != null ? evento.getDuracion() : 0;
+        LocalDateTime finEvento = evento.getFechaEvento().plusMinutes(duracionMin);
+        if (!"COMPLETADO".equalsIgnoreCase(evento.getEstado()) && LocalDateTime.now().isBefore(finEvento)) {
+            throw new RuntimeException("Solo puedes valorar a los participantes una vez haya finalizado el evento");
+        }
+
+        // RN 6 y Feedback: Impedir doble valoraciÃ³n al mismo usuario en el mismo evento
+        if (repositorioValoracion.existsByEvaluadorIdAndEvaluadoIdAndEventoId(evaluador.getId(), evaluado.getId(), eventoId)) {
+            throw new RuntimeException("Ya has valorado a este usuario en este evento");
+        }
+
+        if (puntuacion == null || puntuacion < 1 || puntuacion > 5) {
+            throw new RuntimeException("La puntuaciÃ³n debe estar entre 1 y 5 estrellas");
+        }
+
+        boolean denunciaActiva = Boolean.TRUE.equals(esDenuncia);
+
+        Valoracion valoracion = new Valoracion();
+        valoracion.setEvaluador(evaluador);
+        valoracion.setEvaluado(evaluado);
+        valoracion.setEvento(evento);
+        valoracion.setPuntuacion(puntuacion);
+        valoracion.setNota(nota);
+        valoracion.setEsDenuncia(denunciaActiva);
+        valoracion.setFechaValoracion(LocalDateTime.now());
+
+        Valoracion guardada = repositorioValoracion.save(valoracion);
+
+        // RN 8 y Feedback: Si acumula 2 denuncias en eventos distintos, pasa a estado "EN_REVISION"
+        if (denunciaActiva) {
+            long denunciasDistintas = repositorioValoracion.contarDenunciasDistintas(evaluado.getId());
+            if (denunciasDistintas >= 2 && "ACTIVA".equalsIgnoreCase(evaluado.getEstadoCuenta())) {
+                evaluado.setEstadoCuenta("EN_REVISION");
+                repositorioUsuario.save(evaluado);
+            }
+        }
+
+        return guardada;
+    }
+}
+
+
+==================== ARCHIVO: C:\Users\tony_\Proyectos\DeportEA-Match\Backend\backend\src\main\resources\application.properties ====================
+
+spring.application.name=backend
+
+# CONFIGURACIÃ“N DEL SERVIDOR WEB
+server.port=8080
+server.address=0.0.0.0
+
+# CONFIGURACIÃ“N DE LA BASE DE DATOS (MYSQL)
+spring.datasource.url=jdbc:mysql://localhost:3306/deportEA_db?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+spring.datasource.username=root
+spring.datasource.password=teconocien2009
+
+# CONFIGURACIÃ“N DE HIBERNATE Y JPA (ORM)
+spring.jpa.hibernate.ddl-auto=update
+spring.jpa.show-sql=true
+spring.jpa.open-in-view=false
+spring.jackson.serialization.fail-on-empty-beans=false
+
+# CONFIGURACIÃ“N DE ENVÃO DE CORREOS DE CONFIRMACIÃ“N
+spring.mail.host=smtp.gmail.com
+spring.mail.port=587
+spring.mail.username=tony.romera2@gmail.com
+spring.mail.password=mxoz cqnu sjwa ecwk
+spring.mail.properties.mail.smtp.auth=true
+spring.mail.properties.mail.smtp.starttls.enable=true
+
+
+==================== ARCHIVO: C:\Users\tony_\Proyectos\DeportEA-Match\Backend\backend\src\test\java\com\example\backend\BackendApplicationTests.java ====================
+
+package com.example.backend;
+
+import org.junit.jupiter.api.Test;
+import org.springframework.boot.test.context.SpringBootTest;
+
+@SpringBootTest
+class BackendApplicationTests {
+
+    @Test
+    void contextLoads() {
+    }
+
+}
+
+
+
+==================== ARCHIVO: C:\Users\tony_\Proyectos\DeportEA-Match\Backend\backend\src\test\java\com\example\backend\PruebasLogicaNegocioTest.java ====================
+
+package com.example.backend;
+
+import com.example.backend.entidades.Evento;
+import com.example.backend.entidades.Reserva;
+import com.example.backend.entidades.Usuario;
+import com.example.backend.entidades.Valoracion;
+import com.example.backend.repositorios.RepositorioEvento;
+import com.example.backend.repositorios.RepositorioReserva;
+import com.example.backend.repositorios.RepositorioUsuario;
+import com.example.backend.repositorios.RepositorioValoracion;
+import com.example.backend.servicios.ServicioEvento;
+import com.example.backend.servicios.ServicioReserva;
+import com.example.backend.servicios.ServicioUsuario;
+import com.example.backend.servicios.ServicioValoracion;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.test.util.ReflectionTestUtils;
+
+import java.time.LocalDateTime;
+import java.util.Optional;
+
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.*;
+
+    @ExtendWith(MockitoExtension.class)
+    public class PruebasLogicaNegocioTest {
+
+        @Mock
+        private RepositorioUsuario repositorioUsuario;
+
+        @Mock
+        private RepositorioEvento repositorioEvento;
+
+        @Mock
+        private RepositorioReserva repositorioReserva;
+
+        @Mock
+        private RepositorioValoracion repositorioValoracion;
+
+        @InjectMocks
+        private ServicioUsuario servicioUsuario;
+
+        @InjectMocks
+        private ServicioEvento servicioEvento;
+
+        @InjectMocks
+        private ServicioReserva servicioReserva;
+
+        @InjectMocks
+        private ServicioValoracion servicioValoracion;
+
+        @Test
+        void test01_ContrasenaSeAlmacenaConHashBCrypt() {
+            PasswordEncoder encoderReal = new BCryptPasswordEncoder();
+            ReflectionTestUtils.setField(servicioUsuario, "passwordEncoder", encoderReal);
+
+            Usuario u = new Usuario();
+            u.setNombre("Antonio");
+            u.setCorreo("antonio@test.com");
+            u.setContrasena("clave1234");
+            u.setRol("USUARIO");
+
+            when(repositorioUsuario.save(any(Usuario.class))).thenAnswer(inv -> inv.getArgument(0));
+
+            Usuario guardado = servicioUsuario.guardarUsuario(u);
+
+            assertNotEquals("clave1234", guardado.getContrasena());
+            assertTrue(guardado.getContrasena().startsWith("$2a$"));
+        }
+
+        @Test
+        void test02_NoPermiteCrearEventoEnFechaPasada() {
+            Usuario organizador = new Usuario();
+            organizador.setCorreo("org@test.com");
+            organizador.setEstadoCuenta("ACTIVA");
+
+            Evento eventoPasado = new Evento();
+            eventoPasado.setTitulo("Partido ayer");
+            eventoPasado.setFechaEvento(LocalDateTime.now().minusDays(1));
+            eventoPasado.setVacantes(5);
+
+            when(repositorioUsuario.findByCorreo("org@test.com")).thenReturn(Optional.of(organizador));
+
+            RuntimeException ex = assertThrows(RuntimeException.class, () ->
+                    servicioEvento.crearEventoAutenticado("org@test.com", eventoPasado));
+
+            assertTrue(ex.getMessage().contains("posterior"));
+        }
+
+        @Test
+        void test03_SoloElOrganizadorPuedeModificarEvento_RN3() {
+            Usuario creador = new Usuario();
+            creador.setCorreo("creador@test.com");
+
+            Evento evento = new Evento();
+            evento.setId(1L);
+            evento.setOrganizador(creador);
+
+            when(repositorioEvento.findById(1L)).thenReturn(Optional.of(evento));
+
+            RuntimeException ex = assertThrows(RuntimeException.class, () ->
+                    servicioEvento.modificarEventoAutenticado(1L, "intruso@test.com", new Evento()));
+
+            assertTrue(ex.getMessage().contains("No tienes permisos"));
+        }
+
+        @Test
+        void test04_ImpideInscripcionSinPlazasDisponibles_RN1() {
+            Usuario participante = new Usuario();
+            participante.setId(2L);
+            participante.setCorreo("jugador@test.com");
+            participante.setEstadoCuenta("ACTIVA");
+
+            Evento eventoLleno = new Evento();
+            eventoLleno.setId(10L);
+            eventoLleno.setEstado("ACTIVO");
+            eventoLleno.setFechaEvento(LocalDateTime.now().plusDays(2));
+            eventoLleno.setVacantes(0); // Sin plazas
+
+            when(repositorioUsuario.findByCorreo("jugador@test.com")).thenReturn(Optional.of(participante));
+            when(repositorioEvento.findByIdConBloqueo(10L)).thenReturn(Optional.of(eventoLleno));
+
+            RuntimeException ex = assertThrows(RuntimeException.class, () ->
+                    servicioReserva.inscribirseAEvento(10L, "jugador@test.com"));
+
+            assertTrue(ex.getMessage().contains("No quedan plazas"));
+        }
+
+        @Test
+        void test05_DosDenunciasDistintasCambianEstadoAEnRevision_RN8() {
+            Usuario evaluador = new Usuario();
+            evaluador.setId(1L);
+
+            Usuario evaluado = new Usuario();
+            evaluado.setId(2L);
+            evaluado.setEstadoCuenta("ACTIVA");
+
+            Evento eventoFinalizado = new Evento();
+            eventoFinalizado.setId(5L);
+            eventoFinalizado.setEstado("COMPLETADO");
+            eventoFinalizado.setFechaEvento(LocalDateTime.now().minusHours(3));
+            eventoFinalizado.setDuracion(60);
+
+            when(repositorioUsuario.findByCorreo("eval@test.com")).thenReturn(Optional.of(evaluador));
+            when(repositorioUsuario.findById(2L)).thenReturn(Optional.of(evaluado));
+            when(repositorioEvento.findById(5L)).thenReturn(Optional.of(eventoFinalizado));
+            when(repositorioValoracion.existsByEvaluadorIdAndEvaluadoIdAndEventoId(1L, 2L, 5L)).thenReturn(false);
+            when(repositorioValoracion.save(any(Valoracion.class))).thenAnswer(inv -> inv.getArgument(0));
+            when(repositorioValoracion.contarDenunciasDistintas(2L)).thenReturn(2L);
+
+            servicioValoracion.emitirValoracion("eval@test.com", 2L, 5L, 1, "No se presentÃ³", true);
+
+            assertEquals("EN_REVISION", evaluado.getEstadoCuenta());
+        }
+    }
+
+
+
+
+==================== ARCHIVO: C:\Users\tony_\Proyectos\DeportEA-Match\Backend\backend\pom.xml ====================
+
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+    <parent>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-starter-parent</artifactId>
+        <version>4.1.1</version>
+        <relativePath/> <!-- lookup parent from repository -->
+    </parent>
+    <groupId>com.example</groupId>
+    <artifactId>backend</artifactId>
+    <version>0.0.1-SNAPSHOT</version>
+    <name>backend</name>
+    <description>backend</description>
+    <url/>
+    <licenses>
+        <license/>
+    </licenses>
+    <developers>
+        <developer/>
+    </developers>
+    <scm>
+        <connection/>
+        <developerConnection/>
+        <tag/>
+        <url/>
+    </scm>
+    <properties>
+        <java.version>17</java.version>
+    </properties>
+    <dependencies>
+        <!-- ORM Hibernate y Spring Data JPA para el acceso a datos -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-data-jpa</artifactId>
+        </dependency>
+        <!-- Dependencia para servicios web SOAP -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-webservices</artifactId>
+        </dependency>
+        <!-- Dependencia para la conexiÃ³n a MySQL -->
+        <dependency>
+            <groupId>com.mysql</groupId>
+            <artifactId>mysql-connector-j</artifactId>
+            <scope>runtime</scope>
+        </dependency>
+        <!-- Dependencia para pruebas de persistencia con JPA -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-data-jpa-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <!-- Dependencia base para pruebas de servicio web-->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-webservices-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <!-- Dependencia base para la API REST (Spring Boot)-->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-web</artifactId>
+        </dependency>
+
+        <!-- ORM Hibernate para el mapeo relacional -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-data-jpa</artifactId>
+        </dependency>
+
+        <!-- Driver de conexiÃ³n para MySQL -->
+        <dependency>
+            <groupId>com.mysql</groupId>
+            <artifactId>mysql-connector-j</artifactId>
+            <scope>runtime</scope>
+        </dependency>
+
+        <!-- Spring Security para encriptaciÃ³n de contraseÃ±as -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-security</artifactId>
+        </dependency>
+
+        <!-- LibrerÃ­as para la generaciÃ³n y validaciÃ³n de tokens JWT -->
+        <dependency>
+            <groupId>io.jsonwebtoken</groupId>
+            <artifactId>jjwt-api</artifactId>
+            <version>0.11.5</version>
+        </dependency>
+        <dependency>
+            <groupId>io.jsonwebtoken</groupId>
+            <artifactId>jjwt-impl</artifactId>
+            <version>0.11.5</version>
+            <scope>runtime</scope>
+        </dependency>
+        <dependency>
+            <groupId>io.jsonwebtoken</groupId>
+            <artifactId>jjwt-jackson</artifactId>
+            <version>0.11.5</version>
+            <scope>runtime</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-mail</artifactId>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <plugins>
+            <plugin>
+                <groupId>org.springframework.boot</groupId>
+                <artifactId>spring-boot-maven-plugin</artifactId>
+            </plugin>
+        </plugins>
+    </build>
+
+</project>
+

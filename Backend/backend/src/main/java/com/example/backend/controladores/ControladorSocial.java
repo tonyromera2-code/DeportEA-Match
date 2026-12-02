@@ -1,0 +1,65 @@
+package com.example.backend.controladores;
+
+import com.example.backend.servicios.ServicioSocial;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.Authentication;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.Map;
+
+@RestController
+@RequestMapping("/api/social")
+public class ControladorSocial {
+
+    @Autowired
+    private ServicioSocial servicioSocial;
+
+    @GetMapping("/perfil/{usuarioId}")
+    public ResponseEntity<?> verPerfilPublico(Authentication auth, @PathVariable Long usuarioId) {
+        return ResponseEntity.ok(servicioSocial.obtenerPerfilPublico(auth.getName(), usuarioId));
+    }
+
+    @GetMapping("/amigos")
+    public ResponseEntity<?> misAmigos(Authentication auth) {
+        return ResponseEntity.ok(servicioSocial.listarAmigosYSolicitudes(auth.getName()));
+    }
+
+    @PostMapping("/amistad/solicitar/{receptorId}")
+    public ResponseEntity<?> solicitarAmistad(Authentication auth, @PathVariable Long receptorId) {
+        try {
+            return ResponseEntity.ok(servicioSocial.solicitarAmistad(auth.getName(), receptorId));
+        } catch (RuntimeException e) {
+            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+        }
+    }
+
+    @PutMapping("/amistad/{amistadId}/aceptar")
+    public ResponseEntity<?> aceptarAmistad(Authentication auth, @PathVariable Long amistadId) {
+        try {
+            return ResponseEntity.ok(servicioSocial.aceptarAmistad(auth.getName(), amistadId));
+        } catch (RuntimeException e) {
+            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+        }
+    }
+
+    @DeleteMapping("/amistad/{amistadId}")
+    public ResponseEntity<?> eliminarAmistad(Authentication auth, @PathVariable Long amistadId) {
+        try {
+            return ResponseEntity.ok(servicioSocial.eliminarAmistad(auth.getName(), amistadId));
+        } catch (RuntimeException e) {
+            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+        }
+    }
+
+    @PostMapping("/muro/{destinatarioId}")
+    public ResponseEntity<?> escribirMuro(Authentication auth,
+                                          @PathVariable Long destinatarioId,
+                                          @RequestBody Map<String, String> cuerpo) {
+        try {
+            return ResponseEntity.ok(servicioSocial.publicarEnMuro(auth.getName(), destinatarioId, cuerpo.get("texto")));
+        } catch (RuntimeException e) {
+            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+        }
+    }
+}

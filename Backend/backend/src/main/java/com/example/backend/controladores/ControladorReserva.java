@@ -61,13 +61,33 @@ public class ControladorReserva {
         return servicioReserva.buscarPorEstado(estado);
     }
 
-    // --- ENDPOINTS CON REGLAS DE NEGOCIO Y JWT (RF 5, RN 1, RN 2, RN 4, CU 03) ---
+    // --- ENDPOINTS CON REGLAS DE NEGOCIO Y JWT ---
 
     @PostMapping("/inscribir/{eventoId}")
     public ResponseEntity<?> inscribirse(@PathVariable Long eventoId, Authentication auth) {
         try {
             Reserva reserva = servicioReserva.inscribirseAEvento(eventoId, auth.getName());
             return ResponseEntity.status(HttpStatus.CREATED).body(reserva);
+        } catch (RuntimeException e) {
+            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+        }
+    }
+
+    @PutMapping("/{reservaId}/aceptar")
+    public ResponseEntity<?> aceptarSolicitud(@PathVariable Long reservaId, Authentication auth) {
+        try {
+            Reserva reserva = servicioReserva.aceptarSolicitud(reservaId, auth.getName());
+            return ResponseEntity.ok(reserva);
+        } catch (RuntimeException e) {
+            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+        }
+    }
+
+    @PutMapping("/{reservaId}/rechazar")
+    public ResponseEntity<?> rechazarSolicitud(@PathVariable Long reservaId, Authentication auth) {
+        try {
+            Reserva reserva = servicioReserva.rechazarSolicitud(reservaId, auth.getName());
+            return ResponseEntity.ok(reserva);
         } catch (RuntimeException e) {
             return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
         }

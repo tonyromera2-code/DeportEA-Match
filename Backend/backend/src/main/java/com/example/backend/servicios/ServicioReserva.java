@@ -62,66 +62,130 @@ public class ServicioReserva {
         return repositorioReserva.findByEstado(estado);
     }
 
-    // --- 3. LÓGICA DE INSCRIPCIÓN Y CANCELACIÓN CON REGLAS DE NEGOCIO (CU 03, RN 1, RN 2, RN 4, RN 5) ---
+    // --- 3. SOLICITUD DE INSCRIPCIÓN, APROBACIÓN POR ORGANIZADOR Y CANCELACIÓN ---
 
     @Transactional
     public Reserva inscribirseAEvento(Long eventoId, String correoUsuario) {
         Usuario usuario = repositorioUsuario.findByCorreo(correoUsuario)
                 .orElseThrow(() -> new RuntimeException("Usuario no encontrado"));
 
-        if ("BLOQUEADA".equalsIgnoreCase(usuario.getEstadoCuenta())) {
-            throw new RuntimeException("Tu cuenta está bloqueada y no puede realizar reservas");
+        if ("BLOQUEADA".equalsIgnoreCase(usuario.getEstadoCuenta()) ||
+                "EN_REVISION".equalsIgnoreCase(usuario.getEstadoCuenta())) {
+            throw new RuntimeException("Tu cuenta está restringida y no puede solicitar reservas");
         }
 
-        // RN 1 y Feedback: Bloqueo pesimista en BD para evitar que dos usuarios ocupen la última plaza a la vez
         Evento evento = repositorioEvento.findByIdConBloqueo(eventoId)
                 .orElseThrow(() -> new RuntimeException("Evento no encontrado"));
 
-        // RN 5: Comprobar que el evento está activo y no ha empezado
-        if (!"ACTIVO".equalsIgnoreCase(evento.getEstado()) || !evento.getFechaEvento().isAfter(LocalDateTime.now())) {
-            throw new RuntimeException("Este evento ya ha comenzado o no está disponible");
+        if (evento.getOrganizador() != null && evento.getOrganizador().getId().equals(usuario.getId())) {
+            throw new RuntimeException("Eres el organizador de este evento");
         }
 
-        // RN 1: Comprobar aforo disponible
+        // RN 5: Comprobar que el evento está activo y no ha empezado
+        if (!"ACTIVO".equalsIgnoreCase(evento.getEstado()) ||
+                evento.getFechaEvento() == null ||
+                !evento.getFechaEvento().isAfter(LocalDateTime.now())) {
+            throw new RuntimeException("Este evento ya ha comenzado, ha finalizado o no está disponible");
+        }
+
+        // RN 1: Comprobar que quedan plazas libres antes de admitir solicitud
         if (evento.getVacantes() == null || evento.getVacantes() <= 0) {
             throw new RuntimeException("No quedan plazas disponibles en este evento");
         }
 
-        // Evitar inscripción duplicada en el mismo evento
+        // Evitar solicitud o inscripción duplicada en el mismo evento
         Optional<Reserva> reservaPrevia = repositorioReserva.findByUsuarioIdAndEventoId(usuario.getId(), eventoId);
-        if (reservaPrevia.isPresent() && "ACTIVA".equalsIgnoreCase(reservaPrevia.get().getEstado())) {
-            throw new RuntimeException("Ya estás inscrito en este evento");
+        if (reservaPrevia.isPresent()) {
+            String estadoActual = reservaPrevia.get().getEstado();
+            if ("ACTIVA".equalsIgnoreCase(estadoActual)) {
+                throw new RuntimeException("Ya estás inscrito y aceptado en este evento");
+            }
+            if ("PENDIENTE".equalsIgnoreCase(estadoActual)) {
+                throw new RuntimeException("Ya tienes una solicitud pendiente de aprobación por el organizador");
+            }
         }
 
-        // RN 2: Comprobar colisión horaria con otras reservas activas del usuario
+        // RN 2: Comprobar colisión horaria con otras reservas activas o pendientes del usuario
         LocalDateTime inicioNuevo = evento.getFechaEvento();
         LocalDateTime finNuevo = inicioNuevo.plusMinutes(evento.getDuracion() != null ? evento.getDuracion() : 60);
 
         List<Reserva> misReservas = repositorioReserva.findByUsuarioId(usuario.getId());
         for (Reserva r : misReservas) {
-            if ("ACTIVA".equalsIgnoreCase(r.getEstado()) && !r.getEvento().getId().equals(eventoId)) {
+            boolean ocupaHorario = "ACTIVA".equalsIgnoreCase(r.getEstado()) || "PENDIENTE".equalsIgnoreCase(r.getEstado());
+            if (ocupaHorario && !r.getEvento().getId().equals(eventoId)) {
                 LocalDateTime inicioExistente = r.getEvento().getFechaEvento();
                 int duracionExistente = r.getEvento().getDuracion() != null ? r.getEvento().getDuracion() : 60;
                 LocalDateTime finExistente = inicioExistente.plusMinutes(duracionExistente);
 
                 boolean haySolapamiento = inicioNuevo.isBefore(finExistente) && finNuevo.isAfter(inicioExistente);
                 if (haySolapamiento) {
-                    throw new RuntimeException("Colisión horaria: ya tienes otro evento reservado en esa franja horaria");
+                    throw new RuntimeException("Colisión horaria: ya tienes otro evento reservado o solicitado en esa franja horaria");
                 }
             }
         }
 
-        // Descontar 1 plaza vacante
-        evento.setVacantes(evento.getVacantes() - 1);
-        repositorioEvento.save(evento);
-
-        // Si había una reserva previa cancelada, la reactivamos para respetar la restricción UNIQUE(id_usuario, id_evento)
+        // La solicitud queda en PENDIENTE hasta que el organizador la acepte (no descuenta plaza aún)
         Reserva reserva = reservaPrevia.orElse(new Reserva());
         reserva.setUsuario(usuario);
         reserva.setEvento(evento);
-        reserva.setEstado("ACTIVA");
+        reserva.setEstado("PENDIENTE");
         reserva.setFechaReserva(LocalDateTime.now());
 
+        return repositorioReserva.save(reserva);
+    }
+
+    @Transactional
+    public Reserva aceptarSolicitud(Long reservaId, String correoOrganizador) {
+        Reserva reserva = repositorioReserva.findById(reservaId)
+                .orElseThrow(() -> new RuntimeException("Solicitud de reserva no encontrada"));
+
+        Evento evento = repositorioEvento.findByIdConBloqueo(reserva.getEvento().getId())
+                .orElseThrow(() -> new RuntimeException("Evento no encontrado"));
+
+        // Verificar en el servidor que quien acepta es el organizador real
+        if (evento.getOrganizador() == null ||
+                !evento.getOrganizador().getCorreo().equalsIgnoreCase(correoOrganizador)) {
+            throw new RuntimeException("Solo el organizador del evento puede aceptar solicitudes");
+        }
+
+        if (!"PENDIENTE".equalsIgnoreCase(reserva.getEstado())) {
+            throw new RuntimeException("Esta solicitud ya ha sido gestionada anteriormente");
+        }
+
+        if (!"ACTIVO".equalsIgnoreCase(evento.getEstado()) ||
+                evento.getFechaEvento() == null ||
+                !evento.getFechaEvento().isAfter(LocalDateTime.now())) {
+            throw new RuntimeException("No se pueden aceptar solicitudes en un evento iniciado o cancelado");
+        }
+
+        // RN 1: Bloqueo pesimista para garantizar que nunca se supere el aforo máximo
+        if (evento.getVacantes() == null || evento.getVacantes() <= 0) {
+            throw new RuntimeException("No quedan plazas disponibles para aceptar más participantes");
+        }
+
+        evento.setVacantes(evento.getVacantes() - 1);
+        repositorioEvento.save(evento);
+
+        reserva.setEstado("ACTIVA");
+        return repositorioReserva.save(reserva);
+    }
+
+    @Transactional
+    public Reserva rechazarSolicitud(Long reservaId, String correoOrganizador) {
+        Reserva reserva = repositorioReserva.findById(reservaId)
+                .orElseThrow(() -> new RuntimeException("Solicitud de reserva no encontrada"));
+
+        Evento evento = reserva.getEvento();
+        if (evento == null || evento.getOrganizador() == null ||
+                !evento.getOrganizador().getCorreo().equalsIgnoreCase(correoOrganizador)) {
+            throw new RuntimeException("Solo el organizador del evento puede rechazar solicitudes");
+        }
+
+        if (!"PENDIENTE".equalsIgnoreCase(reserva.getEstado())) {
+            throw new RuntimeException("Solo se pueden rechazar solicitudes en estado pendiente");
+        }
+
+        reserva.setEstado("RECHAZADA");
         return repositorioReserva.save(reserva);
     }
 
@@ -136,19 +200,26 @@ public class ServicioReserva {
         Reserva reserva = repositorioReserva.findByUsuarioIdAndEventoId(usuario.getId(), eventoId)
                 .orElseThrow(() -> new RuntimeException("No tienes ninguna reserva en este evento"));
 
-        if (!"ACTIVA".equalsIgnoreCase(reserva.getEstado())) {
-            throw new RuntimeException("La reserva ya estaba cancelada");
+        String estadoActual = reserva.getEstado();
+        if (!"ACTIVA".equalsIgnoreCase(estadoActual) && !"PENDIENTE".equalsIgnoreCase(estadoActual)) {
+            throw new RuntimeException("La reserva ya estaba cancelada o rechazada");
         }
 
-        // RN 4: El participante no puede cancelar si faltan menos de 2 horas para el inicio
-        if (LocalDateTime.now().plusHours(2).isAfter(evento.getFechaEvento())) {
-            throw new RuntimeException("No puedes cancelar tu inscripción cuando faltan menos de 2 horas para el evento");
+        // Bloquear cancelación si el evento ya ha comenzado o finalizado
+        if (evento.getFechaEvento() == null || !evento.getFechaEvento().isAfter(LocalDateTime.now())) {
+            throw new RuntimeException("No puedes cancelar la reserva de un evento que ya ha comenzado o finalizado");
+        }
+
+        // Si ya estaba ACTIVA, aplicamos RN 4 (límite 2 horas) y devolvemos la plaza
+        if ("ACTIVA".equalsIgnoreCase(estadoActual)) {
+            if (LocalDateTime.now().plusHours(2).isAfter(evento.getFechaEvento())) {
+                throw new RuntimeException("No puedes cancelar tu inscripción cuando faltan menos de 2 horas para el evento");
+            }
+            evento.setVacantes(evento.getVacantes() + 1);
+            repositorioEvento.save(evento);
         }
 
         reserva.setEstado("CANCELADA");
-        evento.setVacantes(evento.getVacantes() + 1);
-        repositorioEvento.save(evento);
-
         return repositorioReserva.save(reserva);
     }
 }

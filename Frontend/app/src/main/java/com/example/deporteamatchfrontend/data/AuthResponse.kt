@@ -1,6 +1,5 @@
 package com.example.deporteamatchfrontend.data
 
-
 import com.google.gson.annotations.SerializedName
 
 data class AuthResponse(
@@ -15,5 +14,11 @@ data class AuthResponse(
     @SerializedName("token")
     val token: String? = null,
     @SerializedName("usuarioId")
-    val usuarioId: Long? = null
+    val usuarioId: Long? = null,
+    @SerializedName("requiereVerificacion")
+    val requiereVerificacion: Boolean? = null,
+    @SerializedName("codigoAviso")
+    val codigoAviso: String? = null,
+    @SerializedName("mensaje")
+    val mensaje: String? = null
 )

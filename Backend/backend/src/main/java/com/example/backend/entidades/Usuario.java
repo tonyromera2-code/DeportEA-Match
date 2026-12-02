@@ -1,5 +1,6 @@
 package com.example.backend.entidades;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.persistence.*;
 import java.time.LocalDateTime;
@@ -36,6 +37,7 @@ public class Usuario {
     @Column(nullable = false, length = 50)
     private String rol;
 
+    @JsonIgnore
     @Lob
     @Column(name = "foto_perfil", columnDefinition = "LONGBLOB")
     private byte[] fotoPerfil;

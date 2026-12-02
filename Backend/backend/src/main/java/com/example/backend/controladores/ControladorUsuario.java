@@ -103,4 +103,10 @@ public class ControladorUsuario {
     public ResponseEntity<?> obtenerEstadisticas(Authentication auth) {
         return ResponseEntity.ok(servicioUsuario.obtenerEstadisticas(auth.getName()));
     }
+    // DELETE: Eliminar cuenta propia -> http://localhost:8080/api/usuarios/perfil
+    @DeleteMapping("/perfil")
+    public ResponseEntity<?> eliminarMiPerfil(Authentication auth) {
+        servicioUsuario.eliminarMiPerfil(auth.getName());
+        return ResponseEntity.ok(Map.of("mensaje", "Cuenta eliminada correctamente"));
+    }
 }
