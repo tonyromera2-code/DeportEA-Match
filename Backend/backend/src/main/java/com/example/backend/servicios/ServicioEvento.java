@@ -73,11 +73,17 @@ public class ServicioEvento {
     // --- 3. LÓGICA DE NEGOCIO Y ENDPOINTS AUTENTICADOS ---
 
     public List<Evento> filtrarEventosDisponibles(String actividad, String ubicacion, String nivel, boolean soloConPlazas) {
-        String actFiltro = (actividad != null && !actividad.isBlank()) ? actividad : null;
-        String ubiFiltro = (ubicacion != null && !ubicacion.isBlank()) ? ubicacion : null;
-        String nivFiltro = (nivel != null && !nivel.isBlank() && !"Todos".equalsIgnoreCase(nivel)) ? nivel : null;
+        List<Evento> activos = repositorioEvento.findByEstadoAndFechaEventoAfterOrderByFechaEventoAsc("ACTIVO", LocalDateTime.now());
 
-        return repositorioEvento.buscarEventosFiltrados(LocalDateTime.now(), actFiltro, ubiFiltro, nivFiltro, soloConPlazas);
+        return activos.stream()
+                .filter(e -> actividad == null || actividad.isBlank() ||
+                        (e.getActividad() != null && e.getActividad().toLowerCase().contains(actividad.trim().toLowerCase())))
+                .filter(e -> ubicacion == null || ubicacion.isBlank() ||
+                        (e.getUbicacion() != null && e.getUbicacion().toLowerCase().contains(ubicacion.trim().toLowerCase())))
+                .filter(e -> nivel == null || nivel.isBlank() || "Todos".equalsIgnoreCase(nivel) ||
+                        (e.getNivelExigido() != null && e.getNivelExigido().equalsIgnoreCase(nivel.trim())))
+                .filter(e -> !soloConPlazas || (e.getVacantes() != null && e.getVacantes() > 0))
+                .toList();
     }
 
     public Evento crearEventoAutenticado(String correoOrganizador, Evento evento) {
