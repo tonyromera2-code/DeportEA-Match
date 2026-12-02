@@ -187,14 +187,23 @@ interface ApiInterface {
         @Body cuerpo: Map<String, String>
     ): Response<Any>
 
-    // CONEXION A LA API
+    // CONEXION A LA API EN LA NUBE (HTTPS)
     companion object {
-        const val BASE_URL = "http://localhost:8080/"
+        const val BASE_URL = "https://deportea-match-backend.onrender.com/"
+
         fun create(): ApiInterface {
-            val client = OkHttpClient.Builder().build()
-            val retrofit = Retrofit.Builder().baseUrl(BASE_URL).addConverterFactory(
-                GsonConverterFactory.create()
-            ).client(client).build()
+            val client = OkHttpClient.Builder()
+                .connectTimeout(60, java.util.concurrent.TimeUnit.SECONDS)
+                .readTimeout(60, java.util.concurrent.TimeUnit.SECONDS)
+                .writeTimeout(60, java.util.concurrent.TimeUnit.SECONDS)
+                .build()
+
+            val retrofit = Retrofit.Builder()
+                .baseUrl(BASE_URL)
+                .addConverterFactory(GsonConverterFactory.create())
+                .client(client)
+                .build()
+
             return retrofit.create(ApiInterface::class.java)
         }
     }
