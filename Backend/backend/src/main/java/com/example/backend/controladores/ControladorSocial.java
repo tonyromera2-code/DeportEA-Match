@@ -8,6 +8,13 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.Map;
 
+/**
+ * Controlador REST para la capa social de DeportEA Match: consulta de perfiles públicos,
+ * envío y respuesta a solicitudes de amistad y escritura en muros personales.
+ *
+ * @see "RF12 Red Social de Deportistas y Gestión de Amistades"
+ * @see "RF13 Muro Social Privado entre Amigos"
+ */
 @RestController
 @RequestMapping("/api/social")
 public class ControladorSocial {

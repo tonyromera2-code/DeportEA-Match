@@ -42,6 +42,13 @@ private val DarkColorScheme = darkColorScheme(
     surface = SuperficieOscura
 )
 
+/**
+ * Tema principal Material Design 3 de DeportEA Match con soporte automático
+ * para modo claro y oscuro del sistema.
+ *
+ * @see "OET4 Interfaz Gráfica Nativa"
+ * @see "RNF3 Usabilidad"
+ */
 @Composable
 fun DeportEAMatchFrontendTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),

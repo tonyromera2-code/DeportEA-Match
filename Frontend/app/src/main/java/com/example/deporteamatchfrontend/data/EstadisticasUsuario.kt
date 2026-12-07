@@ -2,6 +2,14 @@ package com.example.deporteamatchfrontend.data
 
 import com.google.gson.annotations.SerializedName
 
+/**
+ * DTO que recoge el resumen estadístico, la valoración media, el listado de reseñas
+ * recibidas y las notificaciones activas del usuario autenticado.
+ *
+ * @see "RF9 Historial y Estadísticas"
+ * @see "RF10 Notificaciones"
+ * @see "CU08 Consultar Estadísticas y Notificaciones"
+ */
 data class EstadisticasUsuario(
     @SerializedName("estadoCuenta")
     val estadoCuenta: String? = null,
@@ -23,6 +31,12 @@ data class EstadisticasUsuario(
     val valoracionesRecibidas: List<ValoracionRecibida>? = null
 )
 
+/**
+ * Detalle individual de una puntuación o denuncia recibida tras participar en un evento.
+ *
+ * @see "RF8 Sistema de Valoración"
+ * @see "RF11 Sistema de Denuncias y Moderación"
+ */
 data class ValoracionRecibida(
     @SerializedName("id")
     val id: Long? = null,

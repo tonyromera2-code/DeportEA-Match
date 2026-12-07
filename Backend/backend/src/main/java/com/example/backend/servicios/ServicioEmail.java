@@ -10,6 +10,15 @@ import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 
+/**
+ * Servicio encargado del envío de correos transaccionales mediante la API REST HTTPS de Brevo.
+ * Se utiliza comunicación HTTPS en lugar de SMTP tradicional para evitar bloqueos de puertos
+ * salientes en servidores cloud como Render.
+ *
+ * @see "RF1 Registro y autenticación"
+ * @see "RNF7 Despliegue Cloud y Correo Transaccional"
+ * @see "RN10 Verificación de Cuenta por Correo Electrónico"
+ */
 @Service
 public class ServicioEmail {
 
@@ -23,6 +32,14 @@ public class ServicioEmail {
             .connectTimeout(Duration.ofSeconds(15))
             .build();
 
+    /**
+     * Envía el código numérico de 6 dígitos necesario para activar una cuenta recién creada.
+     *
+     * @param destinatario correo del usuario
+     * @param nombre       nombre del destinatario
+     * @param codigo       código de verificación de 6 dígitos
+     * @return {@code true} si la API de Brevo aceptó el envío
+     */
     public boolean enviarCodigoVerificacion(String destinatario, String nombre, String codigo) {
         String asunto = "Código de verificación - DeportEA Match";
         String cuerpoTexto = "¡Hola " + nombre + "!\n\n" +
@@ -34,6 +51,14 @@ public class ServicioEmail {
         return enviarCorreoHttps(destinatario, nombre, asunto, cuerpoTexto);
     }
 
+    /**
+     * Envía una contraseña temporal cuando el usuario solicita recuperar su acceso.
+     *
+     * @param destinatario  correo asociado a la cuenta
+     * @param nombre        nombre del usuario
+     * @param claveTemporal nueva contraseña generada temporalmente
+     * @return {@code true} si el correo se envió correctamente
+     */
     public boolean enviarRecuperacionContrasena(String destinatario, String nombre, String claveTemporal) {
         String asunto = "Recuperación de contraseña - DeportEA Match";
         String cuerpoTexto = "Hola " + nombre + ",\n\n" +

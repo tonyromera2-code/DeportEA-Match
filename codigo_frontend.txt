@@ -33,6 +33,14 @@ package com.example.deporteamatchfrontend.data
 
 import com.google.gson.annotations.SerializedName
 
+/**
+ * DTO que mapea la respuesta del servidor en los procesos de registro,
+ * verificación por correo electrónico, recuperación de clave e inicio de sesión.
+ *
+ * @see "RF1 Registro y autenticación"
+ * @see "RN10 Verificación de Cuenta por Correo Electrónico"
+ * @see "CU01 Registro e Inicio de Sesión"
+ */
 data class AuthResponse(
     @SerializedName("correo")
     val correo: String? = null,
@@ -48,8 +56,6 @@ data class AuthResponse(
     val usuarioId: Long? = null,
     @SerializedName("requiereVerificacion")
     val requiereVerificacion: Boolean? = null,
-    @SerializedName("codigoAviso")
-    val codigoAviso: String? = null,
     @SerializedName("mensaje")
     val mensaje: String? = null
 )
@@ -59,9 +65,14 @@ ARCHIVO: C:\Users\tony_\Proyectos\DeportEA-Match\Frontend\app\src\main\java\com\
 ========================================
 package com.example.deporteamatchfrontend.data
 
-
 import com.google.gson.annotations.SerializedName
 
+/**
+ * Modelo de datos que representa un mensaje publicado en el tablón interno de un evento.
+ *
+ * @see "RF7 Comunicación Interna"
+ * @see "CU06 Publicar Comentario"
+ */
 data class Comentario(
     @SerializedName("fechaPublicacion")
     val fechaPublicacion: String? = null,
@@ -72,6 +83,9 @@ data class Comentario(
     @SerializedName("usuario")
     val usuario: Usuario? = null
 ) {
+    /**
+     * Datos básicos del autor del comentario recibidos desde la API.
+     */
     data class Usuario(
         @SerializedName("correo")
         val correo: String? = null,
@@ -89,6 +103,14 @@ package com.example.deporteamatchfrontend.data
 
 import com.google.gson.annotations.SerializedName
 
+/**
+ * DTO que recoge el resumen estadístico, la valoración media, el listado de reseñas
+ * recibidas y las notificaciones activas del usuario autenticado.
+ *
+ * @see "RF9 Historial y Estadísticas"
+ * @see "RF10 Notificaciones"
+ * @see "CU08 Consultar Estadísticas y Notificaciones"
+ */
 data class EstadisticasUsuario(
     @SerializedName("estadoCuenta")
     val estadoCuenta: String? = null,
@@ -110,6 +132,12 @@ data class EstadisticasUsuario(
     val valoracionesRecibidas: List<ValoracionRecibida>? = null
 )
 
+/**
+ * Detalle individual de una puntuación o denuncia recibida tras participar en un evento.
+ *
+ * @see "RF8 Sistema de Valoración"
+ * @see "RF11 Sistema de Denuncias y Moderación"
+ */
 data class ValoracionRecibida(
     @SerializedName("id")
     val id: Long? = null,
@@ -132,9 +160,18 @@ ARCHIVO: C:\Users\tony_\Proyectos\DeportEA-Match\Frontend\app\src\main\java\com\
 ========================================
 package com.example.deporteamatchfrontend.data
 
-
 import com.google.gson.annotations.SerializedName
 
+/**
+ * Modelo de datos que representa una actividad socio-deportiva o cultural
+ * intercambiada entre la app Android y la API REST.
+ *
+ * @see "RF3 Creación de Eventos"
+ * @see "RF4 Búsqueda y Matchmaking"
+ * @see "RF10 Notificaciones"
+ * @see "CU03 Buscar e Inscribirse a Evento"
+ * @see "CU04 Crear y Gestionar Evento"
+ */
 data class Evento(
     @SerializedName("actividad")
     val actividad: String? = null,
@@ -159,6 +196,9 @@ data class Evento(
     @SerializedName("vacantes")
     val vacantes: Int? = null
 ) {
+    /**
+     * Resumen del usuario creador del evento incluido en la respuesta JSON.
+     */
     data class Organizador(
         @SerializedName("correo")
         val correo: String? = null,
@@ -176,9 +216,14 @@ ARCHIVO: C:\Users\tony_\Proyectos\DeportEA-Match\Frontend\app\src\main\java\com\
 ========================================
 package com.example.deporteamatchfrontend.data
 
-
 import com.google.gson.annotations.SerializedName
 
+/**
+ * Cuerpo de petición JSON enviado al endpoint {@code /api/auth/login}.
+ *
+ * @see "RF1 Registro y autenticación"
+ * @see "CU01 Registro e Inicio de Sesión"
+ */
 data class Login(
     @SerializedName("contrasena")
     val contrasena: String? = null,
@@ -191,9 +236,16 @@ ARCHIVO: C:\Users\tony_\Proyectos\DeportEA-Match\Frontend\app\src\main\java\com\
 ========================================
 package com.example.deporteamatchfrontend.data
 
-
 import com.google.gson.annotations.SerializedName
 
+/**
+ * Modelo que representa el perfil socio-deportivo completo del usuario autenticado,
+ * incluyendo su fotografía codificada en Base64.
+ *
+ * @see "OEF1 Sistema de registro y perfiles"
+ * @see "RF2 Gestión de Perfil"
+ * @see "CU02 Gestionar Perfil Socio-Deportivo"
+ */
 data class PerfilUsuario(
     @SerializedName("biografia")
     val biografia: String? = null,
@@ -222,9 +274,14 @@ ARCHIVO: C:\Users\tony_\Proyectos\DeportEA-Match\Frontend\app\src\main\java\com\
 ========================================
 package com.example.deporteamatchfrontend.data
 
-
 import com.google.gson.annotations.SerializedName
 
+/**
+ * Cuerpo de petición JSON enviado al dar de alta una cuenta nueva en {@code /api/auth/registro}.
+ *
+ * @see "RF1 Registro y autenticación"
+ * @see "CU01 Registro e Inicio de Sesión"
+ */
 data class Registro(
     @SerializedName("biografia")
     val biografia: String? = null,
@@ -249,6 +306,13 @@ package com.example.deporteamatchfrontend.data
 
 import com.google.gson.annotations.SerializedName
 
+/**
+ * Modelo de datos que representa la solicitud o inscripción de un participante en un evento.
+ *
+ * @see "RF5 Gestión de Reservas"
+ * @see "RN9 Admisión por el Organizador"
+ * @see "CU03 Buscar e Inscribirse a Evento"
+ */
 data class Reserva(
     @SerializedName("estado")
     val estado: String? = null,
@@ -261,6 +325,9 @@ data class Reserva(
     @SerializedName("usuario")
     val usuario: Usuario? = null
 ) {
+    /**
+     * Datos del evento asociados dentro del objeto reserva devuelto por la API.
+     */
     data class Evento(
         @SerializedName("actividad")
         val actividad: String? = null,
@@ -284,6 +351,9 @@ data class Reserva(
         val vacantes: Int? = null
     )
 
+    /**
+     * Resumen del deportista que solicita o tiene confirmada la plaza.
+     */
     data class Usuario(
         @SerializedName("correo")
         val correo: String? = null,
@@ -304,11 +374,21 @@ package com.example.deporteamatchfrontend.data
 import android.content.Context
 import android.content.SharedPreferences
 
+/**
+ * Gestor de persistencia local mediante {@link SharedPreferences} para almacenar
+ * el token JWT y los datos identificativos básicos de la sesión activa.
+ *
+ * @see "RF1 Registro y autenticación"
+ * @see "RNF2 Seguridad y Privacidad"
+ */
 class SesionManager(context: Context) {
 
     private val prefs: SharedPreferences =
         context.getSharedPreferences("deportea_prefs", Context.MODE_PRIVATE)
 
+    /**
+     * Guarda las credenciales de sesión tras un login o verificación exitosa.
+     */
     fun guardarSesion(token: String, usuarioId: Long, nombre: String, correo: String) {
         prefs.edit()
             .putString("jwt_token", token)
@@ -326,6 +406,9 @@ class SesionManager(context: Context) {
 
     fun obtenerCorreo(): String = prefs.getString("usuario_correo", "") ?: ""
 
+    /**
+     * Elimina todos los datos de sesión al cerrar la cuenta o salir de la aplicación.
+     */
     fun cerrarSesion() {
         prefs.edit().clear().apply()
     }
@@ -338,6 +421,13 @@ package com.example.deporteamatchfrontend.data
 
 import com.google.gson.annotations.SerializedName
 
+/**
+ * DTO con la información pública de otro deportista, su relación de amistad
+ * respecto al usuario actual y los mensajes de su muro si son amigos.
+ *
+ * @see "RF12 Red Social de Deportistas y Gestión de Amistades"
+ * @see "RF13 Muro Social Privado entre Amigos"
+ */
 data class PerfilPublico(
     @SerializedName("id")
     val id: Long? = null,
@@ -369,6 +459,11 @@ data class PerfilPublico(
     val mensajesMuro: List<MensajeMuro>? = null
 )
 
+/**
+ * Representa una publicación escrita en el muro personal de un amigo.
+ *
+ * @see "RF13 Muro Social Privado entre Amigos"
+ */
 data class MensajeMuro(
     @SerializedName("id")
     val id: Long? = null,
@@ -382,6 +477,11 @@ data class MensajeMuro(
     val fecha: String? = null
 )
 
+/**
+ * Datos resumidos de un contacto para mostrar en las listas de amigos y peticiones pendientes.
+ *
+ * @see "RF12 Red Social de Deportistas y Gestión de Amistades"
+ */
 data class ResumenAmistad(
     @SerializedName("amistadId")
     val amistadId: Long? = null,
@@ -395,6 +495,11 @@ data class ResumenAmistad(
     val biografia: String? = null
 )
 
+/**
+ * Respuesta combinada con las solicitudes de amistad recibidas y los amigos confirmados.
+ *
+ * @see "RF12 Red Social de Deportistas y Gestión de Amistades"
+ */
 data class ListaAmigosResponse(
     @SerializedName("solicitudesRecibidas")
     val solicitudesRecibidas: List<ResumenAmistad>? = null,
@@ -407,9 +512,16 @@ ARCHIVO: C:\Users\tony_\Proyectos\DeportEA-Match\Frontend\app\src\main\java\com\
 ========================================
 package com.example.deporteamatchfrontend.data
 
-
 import com.google.gson.annotations.SerializedName
 
+/**
+ * Cuerpo JSON enviado al backend para puntuar de 1 a 5 estrellas o denunciar
+ * a un asistente tras la finalización de un evento.
+ *
+ * @see "RF8 Sistema de Valoración"
+ * @see "RF11 Sistema de Denuncias y Moderación"
+ * @see "CU07 Valorar/Denunciar al Usuario"
+ */
 data class Valoracion(
     @SerializedName("esDenuncia")
     val esDenuncia: Boolean? = null,
@@ -447,6 +559,16 @@ import com.example.deporteamatchfrontend.screen.social.PerfilPublicoScreen
 import com.example.deporteamatchfrontend.ui.components.DeportEABottomBar
 import kotlinx.coroutines.delay
 
+/**
+ * Contenedor principal de navegación de DeportEA Match.
+ * Separa el flujo público (Login y Registro) del flujo autenticado con barra inferior,
+ * refresco periódico de notificaciones y navegación directa al pulsar un aviso.
+ *
+ * @see "OET4 Interfaz Gráfica Nativa"
+ * @see "RF1 Registro y autenticación"
+ * @see "RF10 Notificaciones"
+ * @see "RNF3 Usabilidad"
+ */
 @Composable
 fun NavigationWrapper() {
     val authViewModel: AuthViewModel = viewModel()
@@ -489,6 +611,7 @@ fun NavigationWrapper() {
             }
         )
     } else {
+        // Carga inicial y sondeo periódico cada 10s para mantener las notificaciones al día (RF 10)
         LaunchedEffect(Unit) {
             perfilViewModel.cargarDatosPerfil()
             eventosViewModel.cargarEventosFiltrados()
@@ -501,6 +624,7 @@ fun NavigationWrapper() {
 
         val estadisticas by perfilViewModel.estadisticas.collectAsState()
         val notificaciones = estadisticas.notificaciones.orEmpty().filterNotNull()
+        val notificacionesLeidas by perfilViewModel.notificacionesLeidas.collectAsState()
         val eventoSeleccionado by eventosViewModel.eventoSeleccionado.collectAsState()
 
         val rutaActual = backStack.lastOrNull() ?: Routes.Explorar
@@ -515,24 +639,26 @@ fun NavigationWrapper() {
             authViewModel.cerrarSesion()
         }
 
+        // Redirige al usuario a la pantalla y sección concreta cuando pulsa una notificación (RF 10)
         val navegarDesdeNotificacion: (String) -> Unit = { aviso ->
-            if (aviso.startsWith("ðŸ¤")) {
+            perfilViewModel.marcarNotificacionComoLeida(aviso)
+            if (aviso.startsWith("🤝")) {
                 backStack.clear()
                 backStack.add(Routes.Perfil(abrirEnAmigos = true))
                 perfilViewModel.cargarDatosPerfil()
             } else {
-                val esComentario = aviso.startsWith("ðŸ’¬")
+                val esComentario = aviso.startsWith("💬")
                 val limpio = aviso
-                    .removePrefix("ðŸ’¬ ")
-                    .removePrefix("âš ï¸ ")
-                    .removePrefix("ðŸ“© ")
-                    .removePrefix("âœ… ")
-                    .removePrefix("âŒ ")
+                    .removePrefix("💬 ")
+                    .removePrefix("⚠️ ")
+                    .removePrefix("📩 ")
+                    .removePrefix("✅ ")
+                    .removePrefix("❌ ")
                     .trim()
-                val tituloEvento = when {
-                    limpio.contains(" (") -> limpio.substringBefore(" (").trim()
-                    limpio.contains(": ") -> limpio.substringBefore(": ").trim()
-                    else -> limpio
+                val tituloEvento = if (esComentario) {
+                    limpio.substringBefore("): ").substringBeforeLast(" (").trim()
+                } else {
+                    limpio.substringBefore(": ").trim()
                 }
 
                 val eventoDestino: Evento? =
@@ -601,6 +727,13 @@ fun NavigationWrapper() {
                                 ExplorarEventosScreen(
                                     eventosViewModel = eventosViewModel,
                                     notificaciones = notificaciones,
+                                    notificacionesLeidas = notificacionesLeidas,
+                                    onMarcarNotificacionLeida = { aviso ->
+                                        perfilViewModel.marcarNotificacionComoLeida(aviso)
+                                    },
+                                    onMarcarTodasLeidas = {
+                                        perfilViewModel.marcarTodasComoLeidas()
+                                    },
                                     onPulsarNotificacion = navegarDesdeNotificacion,
                                     onCerrarSesion = cerrarSesionGlobal,
                                     onAbrirDetalle = { evento ->
@@ -614,6 +747,13 @@ fun NavigationWrapper() {
                                 MisActividadesScreen(
                                     eventosViewModel = eventosViewModel,
                                     notificaciones = notificaciones,
+                                    notificacionesLeidas = notificacionesLeidas,
+                                    onMarcarNotificacionLeida = { aviso ->
+                                        perfilViewModel.marcarNotificacionComoLeida(aviso)
+                                    },
+                                    onMarcarTodasLeidas = {
+                                        perfilViewModel.marcarTodasComoLeidas()
+                                    },
                                     onPulsarNotificacion = navegarDesdeNotificacion,
                                     onCerrarSesion = cerrarSesionGlobal,
                                     onAbrirDetalle = { evento ->
@@ -627,6 +767,13 @@ fun NavigationWrapper() {
                                 PerfilScreen(
                                     perfilViewModel = perfilViewModel,
                                     abrirEnAmigos = ruta.abrirEnAmigos,
+                                    notificacionesLeidas = notificacionesLeidas,
+                                    onMarcarNotificacionLeida = { aviso ->
+                                        perfilViewModel.marcarNotificacionComoLeida(aviso)
+                                    },
+                                    onMarcarTodasLeidas = {
+                                        perfilViewModel.marcarTodasComoLeidas()
+                                    },
                                     onPulsarNotificacion = navegarDesdeNotificacion,
                                     onVerPerfilUsuario = { uid ->
                                         backStack.add(Routes.PerfilPublico(uid))
@@ -639,6 +786,14 @@ fun NavigationWrapper() {
                                     eventosViewModel = eventosViewModel,
                                     eventoEditar = null,
                                     notificaciones = notificaciones,
+                                    notificacionesLeidas = notificacionesLeidas,
+                                    onMarcarNotificacionLeida = { aviso ->
+                                        perfilViewModel.marcarNotificacionComoLeida(aviso)
+                                    },
+                                    onMarcarTodasLeidas = {
+                                        perfilViewModel.marcarTodasComoLeidas()
+                                    },
+                                    onPulsarNotificacion = navegarDesdeNotificacion,
                                     onVolver = {
                                         if (backStack.size > 1) backStack.removeAt(backStack.lastIndex)
                                     }
@@ -649,6 +804,14 @@ fun NavigationWrapper() {
                                     eventosViewModel = eventosViewModel,
                                     eventoEditar = eventoSeleccionado,
                                     notificaciones = notificaciones,
+                                    notificacionesLeidas = notificacionesLeidas,
+                                    onMarcarNotificacionLeida = { aviso ->
+                                        perfilViewModel.marcarNotificacionComoLeida(aviso)
+                                    },
+                                    onMarcarTodasLeidas = {
+                                        perfilViewModel.marcarTodasComoLeidas()
+                                    },
+                                    onPulsarNotificacion = navegarDesdeNotificacion,
                                     onVolver = {
                                         if (backStack.size > 1) backStack.removeAt(backStack.lastIndex)
                                     }
@@ -658,6 +821,13 @@ fun NavigationWrapper() {
                                 DetalleEventoScreen(
                                     eventosViewModel = eventosViewModel,
                                     notificaciones = notificaciones,
+                                    notificacionesLeidas = notificacionesLeidas,
+                                    onMarcarNotificacionLeida = { aviso ->
+                                        perfilViewModel.marcarNotificacionComoLeida(aviso)
+                                    },
+                                    onMarcarTodasLeidas = {
+                                        perfilViewModel.marcarTodasComoLeidas()
+                                    },
                                     irAComentarios = ruta.abrirEnComentarios,
                                     onPulsarNotificacion = navegarDesdeNotificacion,
                                     onVerPerfilUsuario = { uid ->
@@ -675,6 +845,13 @@ fun NavigationWrapper() {
                                 PerfilPublicoScreen(
                                     usuarioId = ruta.usuarioId,
                                     notificaciones = notificaciones,
+                                    notificacionesLeidas = notificacionesLeidas,
+                                    onMarcarNotificacionLeida = { aviso ->
+                                        perfilViewModel.marcarNotificacionComoLeida(aviso)
+                                    },
+                                    onMarcarTodasLeidas = {
+                                        perfilViewModel.marcarTodasComoLeidas()
+                                    },
                                     onPulsarNotificacion = navegarDesdeNotificacion,
                                     onVolver = {
                                         if (backStack.size > 1) backStack.removeAt(backStack.lastIndex)
@@ -698,6 +875,13 @@ package com.example.deporteamatchfrontend.navigation
 import androidx.navigation3.runtime.NavKey
 import kotlinx.serialization.Serializable
 
+/**
+ * Definición tipada de todas las pantallas y rutas de navegación de la aplicación
+ * usando Navigation 3 y serialización Kotlinx.
+ *
+ * @see "OET4 Interfaz Gráfica Nativa"
+ * @see "RNF3 Usabilidad"
+ */
 @Serializable
 sealed interface Routes : NavKey {
     @Serializable
@@ -757,15 +941,25 @@ import retrofit2.http.PUT
 import retrofit2.http.Path
 import retrofit2.http.Query
 
+/**
+ * Definición declarativa de todos los endpoints REST consumidos mediante Retrofit.
+ * Incluye la configuración del cliente HTTP apuntando al servidor desplegado en la nube.
+ *
+ * @see "OET1 Arquitectura Cliente-Servidor"
+ * @see "OET3 Desarrollo de API REST"
+ * @see "RNF1 Arquitectura y Comunicación"
+ * @see "RNF2 Seguridad y Privacidad"
+ * @see "RNF7 Despliegue Cloud y Correo Transaccional"
+ */
 interface ApiInterface {
-    // --- AUTENTICACIÃ“N (CU 01) ---
+    // --- AUTENTICACIÓN (CU 01) ---
     @POST("api/auth/registro")
     suspend fun registrar(@Body request: Registro): Response<AuthResponse>
 
     @POST("api/auth/login")
     suspend fun login(@Body request: Login): Response<AuthResponse>
 
-    // --- PERFIL Y ESTADÃSTICAS (CU 02 / CU 08) ---
+    // --- PERFIL Y ESTADÍSTICAS (CU 02 / CU 08) ---
     @GET("api/usuarios/perfil")
     suspend fun obtenerPerfil(@Header("Authorization") token: String): Response<PerfilUsuario>
 
@@ -816,7 +1010,7 @@ interface ApiInterface {
         @Path("id") eventoId: Long
     ): Response<Evento>
 
-    // --- RESERVAS Y APROBACIÃ“N (CU 03) ---
+    // --- RESERVAS Y APROBACIÓN (CU 03 / RN 9) ---
     @GET("api/reservas/usuario/{usuarioId}")
     suspend fun obtenerReservasUsuario(
         @Header("Authorization") token: String,
@@ -874,6 +1068,7 @@ interface ApiInterface {
         @Body valoracion: Valoracion
     ): Response<Any>
 
+    // --- VERIFICACIÓN DE CUENTA Y RECUPERACIÓN (RN 10) ---
     @POST("api/auth/verificar")
     suspend fun verificarCuenta(@Body datos: Map<String, String>): Response<AuthResponse>
 
@@ -883,7 +1078,7 @@ interface ApiInterface {
     @POST("api/auth/recuperar")
     suspend fun recuperarContrasena(@Body datos: Map<String, String>): Response<AuthResponse>
 
-    // --- SOCIAL Y AMIGOS ---
+    // --- SOCIAL Y AMIGOS (RF 12 / RF 13) ---
     @GET("api/social/perfil/{usuarioId}")
     suspend fun obtenerPerfilPublico(
         @Header("Authorization") token: String,
@@ -920,10 +1115,14 @@ interface ApiInterface {
         @Body cuerpo: Map<String, String>
     ): Response<Any>
 
-    // CONEXION A LA API EN LA NUBE (HTTPS)
+    // Conexión con la API desplegada en Render bajo HTTPS (RNF 2 / RNF 7)
     companion object {
         const val BASE_URL = "https://deportea-match-backend.onrender.com/"
 
+        /**
+         * Construye una instancia configurada de {@link ApiInterface} con tiempos de espera ampliados
+         * para tolerar el arranque en frío del servidor cloud.
+         */
         fun create(): ApiInterface {
             val client = OkHttpClient.Builder()
                 .connectTimeout(60, java.util.concurrent.TimeUnit.SECONDS)
@@ -952,6 +1151,14 @@ import com.example.deporteamatchfrontend.data.*
 import com.example.deporteamatchfrontend.network.ApiInterface
 import retrofit2.Response
 
+/**
+ * Repositorio único del cliente Android que centraliza las llamadas a Retrofit
+ * e inyecta automáticamente la cabecera {@code Authorization: Bearer <token>} desde {@link SesionManager}.
+ *
+ * @see "OET1 Arquitectura Cliente-Servidor"
+ * @see "RNF2 Seguridad y Privacidad"
+ * @see "RNF6 Mantenibilidad (MVVM)"
+ */
 class ApiRepository(context: Context) {
 
     private val sesionManager = SesionManager(context)
@@ -962,7 +1169,7 @@ class ApiRepository(context: Context) {
 
     fun obtenerUsuarioIdActual(): Long = sesionManager.obtenerUsuarioId()
 
-    // --- 1. AUTENTICACIÃ“N Y SESIÃ“N (CU 01) ---
+    // --- 1. AUTENTICACIÓN Y SESIÓN (CU 01) ---
     suspend fun login(correo: String, contrasena: String): Response<AuthResponse> {
         return apiInterface.login(Login(correo = correo, contrasena = contrasena))
     }
@@ -979,7 +1186,7 @@ class ApiRepository(context: Context) {
 
     fun cerrarSesion() = sesionManager.cerrarSesion()
 
-    // --- 2. PERFIL Y ESTADÃSTICAS (CU 02 / CU 08) ---
+    // --- 2. PERFIL Y ESTADÍSTICAS (CU 02 / CU 08) ---
     suspend fun obtenerPerfil(): Response<PerfilUsuario> {
         return apiInterface.obtenerPerfil(bearerToken())
     }
@@ -1022,7 +1229,7 @@ class ApiRepository(context: Context) {
         return apiInterface.cancelarEvento(bearerToken(), eventoId)
     }
 
-    // --- 4. RESERVAS Y APROBACIÃ“N (CU 03) ---
+    // --- 4. RESERVAS Y APROBACIÓN (CU 03 / RN 9) ---
     suspend fun obtenerMisReservas(): Response<List<Reserva>> {
         return apiInterface.obtenerReservasUsuario(bearerToken(), sesionManager.obtenerUsuarioId())
     }
@@ -1047,7 +1254,7 @@ class ApiRepository(context: Context) {
         return apiInterface.cancelarReserva(bearerToken(), eventoId)
     }
 
-    // --- 5. COMENTARIOS Y VALORACIONES (CU 06 / CU 07) ---
+    // --- 5. COMENTARIOS, VALORACIONES Y VERIFICACIÓN (CU 06 / CU 07 / RN 10) ---
     suspend fun obtenerComentarios(eventoId: Long): Response<List<Comentario>> {
         return apiInterface.obtenerComentarios(bearerToken(), eventoId)
     }
@@ -1072,6 +1279,7 @@ class ApiRepository(context: Context) {
         return apiInterface.recuperarContrasena(mapOf("correo" to correo))
     }
 
+    // --- 6. PERFILES PÚBLICOS, AMISTADES Y MURO (RF 12 / RF 13) ---
     suspend fun obtenerPerfilPublico(usuarioId: Long): Response<PerfilPublico> {
         return apiInterface.obtenerPerfilPublico(bearerToken(), usuarioId)
     }
@@ -1113,6 +1321,11 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import org.json.JSONObject
 
+/**
+ * ViewModel encargado de gestionar el ciclo completo de autenticación:
+ * inicio de sesión, registro con verificación por código de 6 dígitos,
+ * recuperación de contraseña y cierre de sesión.
+ */
 class AuthViewModel(application: Application) : AndroidViewModel(application) {
 
     private val repository = ApiRepository(application)
@@ -1144,7 +1357,7 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
 
     fun iniciarSesion(correo: String, contrasena: String) {
         if (correo.isBlank() || contrasena.isBlank()) {
-            _mensajeError.value = "Introduce tu correo y contraseÃ±a"
+            _mensajeError.value = "Introduce tu correo y contraseña"
             return
         }
         viewModelScope.launch {
@@ -1162,10 +1375,10 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
                     )
                     _sesionIniciada.value = true
                 } else {
-                    _mensajeError.value = extraerError(respuesta.errorBody()?.string(), "Correo o contraseÃ±a incorrectos")
+                    _mensajeError.value = extraerError(respuesta.errorBody()?.string(), "Correo o contraseña incorrectos")
                 }
             } catch (e: Exception) {
-                _mensajeError.value = "Error de conexiÃ³n con el servidor: ${e.localizedMessage}"
+                _mensajeError.value = "Error de conexión con el servidor: ${e.localizedMessage}"
             } finally {
                 _cargando.value = false
             }
@@ -1181,7 +1394,7 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
         biografia: String
     ) {
         if (nombre.isBlank() || correo.isBlank() || contrasena.isBlank()) {
-            _mensajeError.value = "Nombre, correo y contraseÃ±a son obligatorios"
+            _mensajeError.value = "Nombre, correo y contraseña son obligatorios"
             return
         }
         viewModelScope.launch {
@@ -1201,17 +1414,14 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
                 )
                 if (respuesta.isSuccessful && respuesta.body() != null) {
                     val body = respuesta.body()!!
-                    _correoPendienteVerificacion.value = body.correo ?: correo.trim()
-                    _mensajeInfo.value = if (!body.codigoAviso.isNullOrBlank()) {
-                        "CÃ³digo de verificaciÃ³n (modo local): ${body.codigoAviso}"
-                    } else {
-                        "Te hemos enviado un cÃ³digo de 6 dÃ­gitos a ${body.correo ?: correo.trim()}"
-                    }
+                    val destino = body.correo ?: correo.trim()
+                    _correoPendienteVerificacion.value = destino
+                    _mensajeInfo.value = "Te hemos enviado un código de 6 dígitos a $destino"
                 } else {
                     _mensajeError.value = extraerError(respuesta.errorBody()?.string(), "No se pudo completar el registro")
                 }
             } catch (e: Exception) {
-                _mensajeError.value = "Error de conexiÃ³n con el servidor: ${e.localizedMessage}"
+                _mensajeError.value = "Error de conexión con el servidor: ${e.localizedMessage}"
             } finally {
                 _cargando.value = false
             }
@@ -1221,7 +1431,7 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
     fun verificarCodigo(codigo: String) {
         val correo = _correoPendienteVerificacion.value ?: return
         if (codigo.trim().length != 6) {
-            _mensajeError.value = "Introduce el cÃ³digo de 6 dÃ­gitos"
+            _mensajeError.value = "Introduce el código de 6 dígitos"
             return
         }
         viewModelScope.launch {
@@ -1241,7 +1451,7 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
                     )
                     _sesionIniciada.value = true
                 } else {
-                    _mensajeError.value = extraerError(respuesta.errorBody()?.string(), "CÃ³digo incorrecto")
+                    _mensajeError.value = extraerError(respuesta.errorBody()?.string(), "Código incorrecto")
                 }
             } catch (e: Exception) {
                 _mensajeError.value = "Error de red: ${e.localizedMessage}"
@@ -1259,14 +1469,13 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
             try {
                 val res = repository.reenviarCodigo(correo)
                 if (res.isSuccessful) {
-                    val aviso = res.body()?.codigoAviso
-                    _mensajeInfo.value = if (!aviso.isNullOrBlank()) {
-                        "Nuevo cÃ³digo (modo local): $aviso"
-                    } else {
-                        "Hemos reenviado un nuevo cÃ³digo a $correo"
-                    }
+                    _mensajeInfo.value = "Hemos reenviado un nuevo código a $correo"
+                } else {
+                    _mensajeError.value = extraerError(res.errorBody()?.string(), "No se pudo reenviar el código")
                 }
-            } catch (_: Exception) { } finally {
+            } catch (e: Exception) {
+                _mensajeError.value = "Error de red: ${e.localizedMessage}"
+            } finally {
                 _cargando.value = false
             }
         }
@@ -1274,7 +1483,7 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
 
     fun recuperarContrasena(correo: String, onEnviado: (String) -> Unit) {
         if (correo.isBlank()) {
-            _mensajeError.value = "Escribe tu correo electrÃ³nico para recuperar la clave"
+            _mensajeError.value = "Escribe tu correo electrónico para recuperar la clave"
             return
         }
         viewModelScope.launch {
@@ -1283,7 +1492,7 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
             try {
                 val res = repository.recuperarContrasena(correo.trim())
                 if (res.isSuccessful) {
-                    val msg = res.body()?.mensaje ?: "Revisa tu correo para ver tu contraseÃ±a temporal"
+                    val msg = res.body()?.mensaje ?: "Revisa tu correo para ver tu contraseña temporal"
                     _mensajeInfo.value = msg
                     onEnviado(msg)
                 } else {
@@ -1339,6 +1548,10 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import com.example.deporteamatchfrontend.R
 
+/**
+ * Pantalla de inicio de sesión con acceso mediante correo y contraseña,
+ * diálogo de recuperación de clave temporal y enlace al registro.
+ */
 @Composable
 fun LoginScreen(
     authViewModel: AuthViewModel,
@@ -1392,7 +1605,7 @@ fun LoginScreen(
             OutlinedTextField(
                 value = correo,
                 onValueChange = { correo = it },
-                label = { Text("Correo electrÃ³nico") },
+                label = { Text("Correo electrónico") },
                 leadingIcon = { Icon(Icons.Default.Email, contentDescription = null) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth()
@@ -1403,7 +1616,7 @@ fun LoginScreen(
             OutlinedTextField(
                 value = contrasena,
                 onValueChange = { contrasena = it },
-                label = { Text("ContraseÃ±a") },
+                label = { Text("Contraseña") },
                 leadingIcon = { Icon(Icons.Default.Lock, contentDescription = null) },
                 visualTransformation = PasswordVisualTransformation(),
                 singleLine = true,
@@ -1417,7 +1630,7 @@ fun LoginScreen(
                     mostrarDialogoRecuperar = true
                 }) {
                     Text(
-                        text = "Â¿Has olvidado tu contraseÃ±a?",
+                        text = "¿Has olvidado tu contraseña?",
                         style = MaterialTheme.typography.labelMedium
                     )
                 }
@@ -1455,7 +1668,7 @@ fun LoginScreen(
                         color = MaterialTheme.colorScheme.onPrimary
                     )
                 } else {
-                    Text("Iniciar SesiÃ³n", fontWeight = FontWeight.Bold)
+                    Text("Iniciar Sesión", fontWeight = FontWeight.Bold)
                 }
             }
 
@@ -1465,7 +1678,7 @@ fun LoginScreen(
                 authViewModel.limpiarError()
                 navigateToRegistro()
             }) {
-                Text("Â¿No tienes cuenta? RegÃ­strate gratis")
+                Text("¿No tienes cuenta? Regístrate gratis")
             }
         }
     }
@@ -1473,11 +1686,11 @@ fun LoginScreen(
     if (mostrarDialogoRecuperar) {
         AlertDialog(
             onDismissRequest = { mostrarDialogoRecuperar = false },
-            title = { Text("Recuperar contraseÃ±a") },
+            title = { Text("Recuperar contraseña") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
-                        text = "Introduce tu correo electrÃ³nico y te enviaremos una contraseÃ±a temporal para volver a acceder.",
+                        text = "Introduce tu correo electrónico y te enviaremos una contraseña temporal para volver a acceder.",
                         style = MaterialTheme.typography.bodySmall
                     )
                     OutlinedTextField(
@@ -1537,6 +1750,11 @@ import com.example.deporteamatchfrontend.ui.components.SelectorDeportesConNivel
 import com.example.deporteamatchfrontend.ui.components.calcularNivelGlobal
 import com.example.deporteamatchfrontend.ui.components.formatearDeportesABiografia
 
+/**
+ * Pantalla de registro de usuario en dos fases:
+ * 1. Formulario de alta con selección de deportes y nivel 0-10.
+ * 2. Verificación de correo electrónico mediante código de 6 dígitos.
+ */
 @Composable
 fun RegistroScreen(
     authViewModel: AuthViewModel,
@@ -1588,13 +1806,13 @@ fun RegistroScreen(
                 )
                 Spacer(modifier = Modifier.height(16.dp))
                 Text(
-                    text = "Confirma tu correo electrÃ³nico",
+                    text = "Confirma tu correo electrónico",
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold
                 )
                 Spacer(modifier = Modifier.height(8.dp))
                 Text(
-                    text = mensajeInfo ?: "Introduce el cÃ³digo de 6 dÃ­gitos enviado a $correoPendiente",
+                    text = mensajeInfo ?: "Introduce el código de 6 dígitos enviado a $correoPendiente",
                     style = MaterialTheme.typography.bodyMedium,
                     textAlign = TextAlign.Center,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -1604,7 +1822,7 @@ fun RegistroScreen(
                 OutlinedTextField(
                     value = codigoIntroducido,
                     onValueChange = { if (it.length <= 6 && it.all { c -> c.isDigit() }) codigoIntroducido = it },
-                    label = { Text("CÃ³digo de 6 dÃ­gitos") },
+                    label = { Text("Código de 6 dígitos") },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     modifier = Modifier.fillMaxWidth()
@@ -1638,7 +1856,7 @@ fun RegistroScreen(
                     enabled = !cargando,
                     onClick = { authViewModel.reenviarCodigoVerificacion() }
                 ) {
-                    Text("Reenviar cÃ³digo de verificaciÃ³n")
+                    Text("Reenviar código de verificación")
                 }
             }
         } else {
@@ -1667,7 +1885,7 @@ fun RegistroScreen(
                 OutlinedTextField(
                     value = correo,
                     onValueChange = { correo = it },
-                    label = { Text("Correo electrÃ³nico *") },
+                    label = { Text("Correo electrónico *") },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(
                         keyboardType = KeyboardType.Email,
@@ -1684,7 +1902,7 @@ fun RegistroScreen(
                         contrasena = it
                         errorValidacion = null
                     },
-                    label = { Text("ContraseÃ±a *") },
+                    label = { Text("Contraseña *") },
                     visualTransformation = PasswordVisualTransformation(),
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(
@@ -1702,7 +1920,7 @@ fun RegistroScreen(
                         confirmarContrasena = it
                         errorValidacion = null
                     },
-                    label = { Text("Repetir contraseÃ±a *") },
+                    label = { Text("Repetir contraseña *") },
                     visualTransformation = PasswordVisualTransformation(),
                     singleLine = true,
                     isError = confirmarContrasena.isNotEmpty() && contrasena != confirmarContrasena,
@@ -1752,10 +1970,10 @@ fun RegistroScreen(
                     onClick = {
                         when {
                             contrasena.length < 6 -> {
-                                errorValidacion = "La contraseÃ±a debe tener al menos 6 caracteres"
+                                errorValidacion = "La contraseña debe tener al menos 6 caracteres"
                             }
                             contrasena != confirmarContrasena -> {
-                                errorValidacion = "Las contraseÃ±as introducidas no coinciden"
+                                errorValidacion = "Las contraseñas introducidas no coinciden"
                             }
                             else -> {
                                 errorValidacion = null
@@ -1785,7 +2003,7 @@ fun RegistroScreen(
                     authViewModel.limpiarError()
                     navigateBack()
                 }) {
-                    Text("Ya tengo cuenta Â· Volver al inicio")
+                    Text("Ya tengo cuenta · Volver al inicio")
                 }
 
                 Spacer(modifier = Modifier.height(16.dp))
@@ -1842,6 +2060,7 @@ import java.text.Normalizer
 import java.time.Instant
 import java.time.LocalDateTime
 import java.time.LocalTime
+import java.time.ZoneId
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -1873,12 +2092,21 @@ private fun construirUbicacionEnriquecida(textoUsuario: String, dir: Address): S
     return if (faltantes.isEmpty()) base else "$base, ${faltantes.joinToString(", ")}"
 }
 
+/**
+ * Pantalla dual para la publicación de nuevos encuentros y la edición de eventos
+ * existentes, integrando catálogo por categorías, selector de nivel 0-10,
+ * DatePicker/TimePicker y mapa interactivo de Google Maps con Geocoder.
+ */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun CrearEditarEventoScreen(
     eventosViewModel: EventosViewModel,
     eventoEditar: Evento? = null,
     notificaciones: List<String> = emptyList(),
+    notificacionesLeidas: Set<String> = emptySet(),
+    onMarcarNotificacionLeida: ((String) -> Unit)? = null,
+    onMarcarTodasLeidas: (() -> Unit)? = null,
+    onPulsarNotificacion: ((String) -> Unit)? = null,
     onVolver: () -> Unit
 ) {
     val cargando by eventosViewModel.cargando.collectAsState()
@@ -1916,10 +2144,10 @@ fun CrearEditarEventoScreen(
             if (!eventoEditar?.fechaEvento.isNullOrBlank()) {
                 LocalDateTime.parse(eventoEditar!!.fechaEvento)
             } else {
-                LocalDateTime.now().plusDays(1).withHour(18).withMinute(0).withSecond(0)
+                LocalDateTime.now(ZoneId.of("Europe/Madrid")).plusDays(1).withHour(18).withMinute(0).withSecond(0)
             }
         } catch (_: Exception) {
-            LocalDateTime.now().plusDays(1).withHour(18).withMinute(0).withSecond(0)
+            LocalDateTime.now(ZoneId.of("Europe/Madrid")).plusDays(1).withHour(18).withMinute(0).withSecond(0)
         }
     }
 
@@ -1941,9 +2169,9 @@ fun CrearEditarEventoScreen(
     var mostrarDatePicker by remember { mutableStateOf(false) }
     var mostrarTimePicker by remember { mutableStateOf(false) }
 
-    var coordenadasPin by remember { mutableStateOf(LatLng(38.1075, -1.8636)) }
+    var coordenadasPin by remember { mutableStateOf(LatLng(40.4168, -3.7038)) }
     val cameraState = rememberCameraPositionState {
-        position = CameraPosition.fromLatLngZoom(coordenadasPin, 14f)
+        position = CameraPosition.fromLatLngZoom(coordenadasPin, 6f)
     }
     val markerState = rememberMarkerState(position = coordenadasPin)
 
@@ -1988,6 +2216,10 @@ fun CrearEditarEventoScreen(
             DeportEATopBar(
                 titulo = if (eventoEditar == null) "Publicar Evento" else "Editar Evento",
                 notificaciones = notificaciones,
+                notificacionesLeidas = notificacionesLeidas,
+                onMarcarNotificacionLeida = onMarcarNotificacionLeida,
+                onMarcarTodasLeidas = onMarcarTodasLeidas,
+                onPulsarNotificacion = onPulsarNotificacion,
                 navigateBack = {
                     eventosViewModel.limpiarMensajes()
                     onVolver()
@@ -2007,13 +2239,13 @@ fun CrearEditarEventoScreen(
             OutlinedTextField(
                 value = titulo,
                 onValueChange = { titulo = it },
-                label = { Text("TÃ­tulo del encuentro *") },
+                label = { Text("Título del encuentro *") },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                 modifier = Modifier.fillMaxWidth()
             )
 
-            Text("1. CategorÃ­a de actividad *", style = MaterialTheme.typography.labelLarge)
+            Text("1. Categoría de actividad *", style = MaterialTheme.typography.labelLarge)
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp)
@@ -2039,7 +2271,7 @@ fun CrearEditarEventoScreen(
                     value = actividad,
                     onValueChange = { actividad = it },
                     label = { Text("Escribe el nombre de la actividad *") },
-                    placeholder = { Text("Ej. Petanca, OrientaciÃ³n, Calistenia...") },
+                    placeholder = { Text("Ej. Petanca, Orientación, Calistenia...") },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                     modifier = Modifier.fillMaxWidth()
@@ -2157,7 +2389,7 @@ fun CrearEditarEventoScreen(
                         .padding(horizontal = 10.dp, vertical = 4.dp)
                 ) {
                     Text(
-                        text = "$nivelNumerico/10 Â· $etiquetaNivel",
+                        text = "$nivelNumerico/10 · $etiquetaNivel",
                         color = textoNivel,
                         style = MaterialTheme.typography.labelMedium,
                         fontWeight = FontWeight.Bold
@@ -2181,7 +2413,7 @@ fun CrearEditarEventoScreen(
                 OutlinedTextField(
                     value = duracion,
                     onValueChange = { if (it.all { c -> c.isDigit() }) duracion = it },
-                    label = { Text("DuraciÃ³n (min) *") },
+                    label = { Text("Duración (min) *") },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     modifier = Modifier.weight(1f)
@@ -2242,7 +2474,7 @@ fun CrearEditarEventoScreen(
                     ubicacionEnriquecidaAuto = null
                 },
                 label = { Text("Punto de encuentro (escribe o marca en el mapa) *") },
-                placeholder = { Text("Ej. Barranda, Fuentes del MarquÃ©s, PabellÃ³n...") },
+                placeholder = { Text("Ej. Polideportivo Municipal, Parque Central, Calle Mayor...") },
                 singleLine = true,
                 trailingIcon = {
                     IconButton(onClick = {
@@ -2264,7 +2496,7 @@ fun CrearEditarEventoScreen(
                             }
                         }
                     }) {
-                        Icon(Icons.Default.MyLocation, contentDescription = "Localizar y completar direcciÃ³n")
+                        Icon(Icons.Default.MyLocation, contentDescription = "Localizar y completar dirección")
                     }
                 },
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
@@ -2272,7 +2504,7 @@ fun CrearEditarEventoScreen(
             )
 
             Text(
-                text = "Pulsa sobre cualquier punto del mapa para fijar la ubicaciÃ³n (se detectarÃ¡n municipio, pedanÃ­a, CP y regiÃ³n):",
+                text = "Pulsa sobre cualquier punto del mapa para fijar la ubicación (se detectarán municipio, zona, CP y región):",
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -2313,7 +2545,7 @@ fun CrearEditarEventoScreen(
                     Marker(
                         state = markerState,
                         title = "Punto de encuentro",
-                        snippet = ubicacion.ifBlank { "UbicaciÃ³n marcada" }
+                        snippet = ubicacion.ifBlank { "Ubicación marcada" }
                     )
                 }
             }
@@ -2330,7 +2562,7 @@ fun CrearEditarEventoScreen(
 
             Button(
                 onClick = {
-                    val nivelFormateado = "$nivelNumerico/10 Â· ${obtenerEtiquetaNivel(nivelNumerico)}"
+                    val nivelFormateado = "$nivelNumerico/10 · ${obtenerEtiquetaNivel(nivelNumerico)}"
                     val fechaIsoEnviar = LocalDateTime.of(fechaSeleccionada, horaSeleccionada)
                         .format(formatoIsoApi)
 
@@ -2475,13 +2707,33 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import java.time.LocalDateTime
+import java.time.ZoneId
 import java.util.Locale
 
+/**
+ * Pantalla con la ficha completa de un evento: datos generales, mapa del punto de encuentro,
+ * gestión de solicitudes y reservas, tablón de comentarios y valoraciones post-evento.
+ *
+ * @see "RF5 Gestión de Reservas"
+ * @see "RF6 Geolocalización y Mapas"
+ * @see "RF7 Comunicación Interna"
+ * @see "RF8 Sistema de Valoración"
+ * @see "RF11 Sistema de Denuncias y Moderación"
+ * @see "RN6 Valoraciones a Posteriori"
+ * @see "RN9 Admisión por el Organizador"
+ * @see "RN11 Validación de Participación Real en Valoraciones"
+ * @see "CU05 Localizar Evento en Mapa"
+ * @see "CU06 Publicar Comentario"
+ * @see "CU07 Valorar/Denunciar al Usuario"
+ */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun DetalleEventoScreen(
     eventosViewModel: EventosViewModel,
     notificaciones: List<String> = emptyList(),
+    notificacionesLeidas: Set<String> = emptySet(),
+    onMarcarNotificacionLeida: ((String) -> Unit)? = null,
+    onMarcarTodasLeidas: (() -> Unit)? = null,
     irAComentarios: Boolean = false,
     onPulsarNotificacion: ((String) -> Unit)? = null,
     onVerPerfilUsuario: ((Long) -> Unit)? = null,
@@ -2505,13 +2757,39 @@ fun DetalleEventoScreen(
         evento.organizador ?: todosEventos.find { it.id == eventoId }?.organizador
     }
 
-    val eventoYaComenzo = remember(evento.fechaEvento) {
-        try {
-            if (!evento.fechaEvento.isNullOrBlank()) {
-                LocalDateTime.now().isAfter(LocalDateTime.parse(evento.fechaEvento))
-            } else false
-        } catch (_: Exception) {
-            false
+    // Comprobamos en hora peninsular si la actividad ya ha empezado (RNF 8)
+    val eventoYaComenzo = remember(evento.fechaEvento, evento.estado) {
+        if (evento.estado.equals("COMPLETADO", ignoreCase = true) ||
+            evento.estado.equals("CANCELADO", ignoreCase = true)
+        ) {
+            true
+        } else {
+            try {
+                if (!evento.fechaEvento.isNullOrBlank()) {
+                    LocalDateTime.now(ZoneId.of("Europe/Madrid"))
+                        .isAfter(LocalDateTime.parse(evento.fechaEvento))
+                } else false
+            } catch (_: Exception) {
+                false
+            }
+        }
+    }
+
+    // Comprobamos si ya ha pasado la hora de inicio más la duración estimada (RN 6)
+    val eventoYaFinalizo = remember(evento.fechaEvento, evento.duracion, evento.estado) {
+        if (evento.estado.equals("COMPLETADO", ignoreCase = true)) {
+            true
+        } else {
+            try {
+                if (!evento.fechaEvento.isNullOrBlank()) {
+                    val inicio = LocalDateTime.parse(evento.fechaEvento)
+                    val duracionMin = (evento.duracion ?: 60).toLong()
+                    LocalDateTime.now(ZoneId.of("Europe/Madrid"))
+                        .isAfter(inicio.plusMinutes(duracionMin))
+                } else false
+            } catch (_: Exception) {
+                false
+            }
         }
     }
 
@@ -2522,6 +2800,7 @@ fun DetalleEventoScreen(
     var notaValoracion by remember { mutableStateOf("") }
     var marcarDenuncia by remember { mutableStateOf(false) }
 
+    // Refresco periódico de participantes y mensajes mientras la pantalla está abierta
     LaunchedEffect(eventoId) {
         eventosViewModel.limpiarMensajes()
         while (true) {
@@ -2530,6 +2809,7 @@ fun DetalleEventoScreen(
         }
     }
 
+    // Si venimos desde una notificación de comentario, bajamos directo al tablón
     LaunchedEffect(eventoId, irAComentarios, comentarios.size) {
         if (irAComentarios) {
             delay(200)
@@ -2541,6 +2821,7 @@ fun DetalleEventoScreen(
     var coordenadas by remember { mutableStateOf(LatLng(38.1075, -1.8636)) }
     var mapaDisponible by remember { mutableStateOf(true) }
 
+    // Geocodificación de la dirección del evento para colocar el marcador en Google Maps (CU 05)
     LaunchedEffect(evento.ubicacion) {
         withContext(Dispatchers.IO) {
             try {
@@ -2562,6 +2843,9 @@ fun DetalleEventoScreen(
     val solicitudPendiente = miReserva?.estado == "PENDIENTE"
     val solicitudRechazada = miReserva?.estado == "RECHAZADA"
 
+    // RN 6 y RN 11: solo puede valorar o denunciar quien haya organizado o asistido con reserva activa
+    val puedeValorar = eventoYaFinalizo && (esOrganizador || yaInscritoActivo)
+
     val pendientesAprobacion = participantes.filter { it.estado == "PENDIENTE" }
     val activos = participantes.filter { it.estado == "ACTIVA" }
 
@@ -2570,14 +2854,17 @@ fun DetalleEventoScreen(
             DeportEATopBar(
                 titulo = evento.titulo ?: "Detalle",
                 notificaciones = notificaciones,
+                notificacionesLeidas = notificacionesLeidas,
+                onMarcarNotificacionLeida = onMarcarNotificacionLeida,
+                onMarcarTodasLeidas = onMarcarTodasLeidas,
                 onPulsarNotificacion = onPulsarNotificacion,
                 navigateBack = onVolver,
                 acciones = {
                     IconButton(onClick = {
                         val fechaFormateada = evento.fechaEvento?.replace("T", " ")?.take(16) ?: ""
-                        val textoCompartir = "Â¡Ãšnete a '${evento.titulo}' (${evento.actividad}) en DeportEA Match!\n" +
-                                "ðŸ“… $fechaFormateada\n" +
-                                "ðŸ“ ${evento.ubicacion ?: ""}\n" +
+                        val textoCompartir = "¡Únete a '${evento.titulo}' (${evento.actividad}) en DeportEA Match!\n" +
+                                "📅 $fechaFormateada\n" +
+                                "📍 ${evento.ubicacion ?: ""}\n" +
                                 "Plazas disponibles: ${evento.vacantes}"
                         val sendIntent = Intent(Intent.ACTION_SEND).apply {
                             putExtra(Intent.EXTRA_TEXT, textoCompartir)
@@ -2617,9 +2904,15 @@ fun DetalleEventoScreen(
 
             Card(modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("Actividad: ${evento.actividad} Â· Nivel: ${evento.nivelExigido}", fontWeight = FontWeight.Bold)
+                    val estadoMostrado = when {
+                        evento.estado.equals("CANCELADO", ignoreCase = true) -> "CANCELADO"
+                        eventoYaFinalizo -> "FINALIZADO"
+                        eventoYaComenzo -> "EN CURSO"
+                        else -> evento.estado ?: "ACTIVO"
+                    }
+                    Text("Actividad: ${evento.actividad} · Nivel: ${evento.nivelExigido}", fontWeight = FontWeight.Bold)
                     Text("Fecha: ${evento.fechaEvento?.replace("T", " ")} (${evento.duracion} min)")
-                    Text("Plazas disponibles: ${evento.vacantes} Â· Estado: ${if (eventoYaComenzo) "INICIADO / FINALIZADO" else evento.estado}")
+                    Text("Plazas disponibles: ${evento.vacantes} · Estado: $estadoMostrado")
 
                     val nombreOrganizador = organizadorReal?.nombre?.takeIf { it.isNotBlank() } ?: "Organizador"
                     Row(
@@ -2684,14 +2977,17 @@ fun DetalleEventoScreen(
                 Text(mensajeError!!, color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold)
             }
 
-            // --- ACCIONES DEL PARTICIPANTE O DEL ORGANIZADOR ---
+            // --- ACCIONES DEL PARTICIPANTE O DEL ORGANIZADOR (RF 5 / RN 3 / RN 4 / RN 9) ---
             if (eventoYaComenzo) {
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
                 ) {
                     Text(
-                        text = "Este evento ya ha comenzado o finalizado. No se admiten inscripciones ni cancelaciones.",
+                        text = if (eventoYaFinalizo)
+                            "Este evento ya ha finalizado. No se admiten inscripciones ni cancelaciones."
+                        else
+                            "Este evento ya ha comenzado y está en curso. No se admiten inscripciones ni cancelaciones.",
                         style = MaterialTheme.typography.bodySmall,
                         modifier = Modifier.padding(12.dp)
                     )
@@ -2733,7 +3029,7 @@ fun DetalleEventoScreen(
                                     )
                                     Spacer(modifier = Modifier.width(8.dp))
                                     Text(
-                                        text = "Solicitud enviada Â· Pendiente de aceptaciÃ³n por el organizador",
+                                        text = "Solicitud enviada · Pendiente de aceptación por el organizador",
                                         style = MaterialTheme.typography.bodySmall,
                                         fontWeight = FontWeight.Bold,
                                         color = MaterialTheme.colorScheme.onSecondaryContainer
@@ -2762,17 +3058,17 @@ fun DetalleEventoScreen(
                             enabled = !cargando && (evento.vacantes ?: 0) > 0,
                             modifier = Modifier.fillMaxWidth()
                         ) {
-                            Text("Solicitar InscripciÃ³n", fontWeight = FontWeight.Bold)
+                            Text("Solicitar Inscripción", fontWeight = FontWeight.Bold)
                         }
                     }
                 }
             }
 
-            // --- PANEL DE APROBACIÃ“N PARA EL ORGANIZADOR ---
+            // --- PANEL DE APROBACIÓN PARA EL ORGANIZADOR (RN 9) ---
             if (esOrganizador && evento.estado == "ACTIVO" && !eventoYaComenzo) {
                 HorizontalDivider()
                 Text(
-                    text = "Solicitudes pendientes de aprobaciÃ³n (${pendientesAprobacion.size})",
+                    text = "Solicitudes pendientes de aprobación (${pendientesAprobacion.size})",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.primary
@@ -2815,7 +3111,7 @@ fun DetalleEventoScreen(
                                             color = MaterialTheme.colorScheme.primary
                                         )
                                         Text(
-                                            text = "Nivel ${peticionario.nivelDeportivo ?: "Intermedio"} Â· Toca para ver perfil",
+                                            text = "Nivel ${peticionario.nivelDeportivo ?: "Intermedio"} · Toca para ver perfil",
                                             style = MaterialTheme.typography.labelSmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
@@ -2849,22 +3145,22 @@ fun DetalleEventoScreen(
                 }
             }
 
-            // --- LISTA DE PARTICIPANTES CONFIRMADOS ---
+            // --- LISTA DE PARTICIPANTES CONFIRMADOS Y VALORACIONES POST-EVENTO ---
             Text(
                 text = "Participantes confirmados (${activos.size})",
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold
             )
-            if (!eventoYaComenzo) {
+            if (!eventoYaFinalizo && (esOrganizador || yaInscritoActivo)) {
                 Text(
-                    text = "PodrÃ¡s valorar o reportar a los asistentes una vez que se haya celebrado el evento.",
+                    text = "Podrás valorar o reportar a los asistentes una vez que haya finalizado el evento.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
 
             if (activos.isEmpty()) {
-                Text("AÃºn no hay participantes confirmados.", style = MaterialTheme.typography.bodySmall)
+                Text("Aún no hay participantes confirmados.", style = MaterialTheme.typography.bodySmall)
             } else {
                 activos.forEach { res ->
                     val u = res.usuario
@@ -2886,7 +3182,7 @@ fun DetalleEventoScreen(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
-                                    text = "â€¢ $nombreParticipante",
+                                    text = "• $nombreParticipante",
                                     color = if (u.id != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
                                     fontWeight = if (u.id != null) FontWeight.Medium else FontWeight.Normal
                                 )
@@ -2898,7 +3194,7 @@ fun DetalleEventoScreen(
                                     )
                                 }
                             }
-                            if (eventoYaComenzo && u.id != eventosViewModel.usuarioActualId) {
+                            if (puedeValorar && u.id != eventosViewModel.usuarioActualId) {
                                 TextButton(onClick = {
                                     usuarioAValorarId = u.id
                                     usuarioAValorarNombre = nombreParticipante
@@ -2914,7 +3210,7 @@ fun DetalleEventoScreen(
                 }
             }
 
-            if (eventoYaComenzo && !esOrganizador && organizadorReal?.id != null) {
+            if (puedeValorar && !esOrganizador && organizadorReal?.id != null) {
                 TextButton(onClick = {
                     usuarioAValorarId = organizadorReal.id
                     usuarioAValorarNombre = organizadorReal.nombre?.takeIf { it.isNotBlank() } ?: "Organizador"
@@ -2928,6 +3224,7 @@ fun DetalleEventoScreen(
 
             HorizontalDivider()
 
+            // --- TABLÓN DE COMENTARIOS INTERNO (RF 7 / CU 06) ---
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -2935,14 +3232,14 @@ fun DetalleEventoScreen(
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Text(
-                    text = "TablÃ³n de Comentarios (${comentarios.size})",
+                    text = "Tablón de Comentarios (${comentarios.size})",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold
                 )
 
                 if (comentarios.isEmpty()) {
                     Text(
-                        text = "AÃºn no hay comentarios en este evento. Â¡Escribe el primero!",
+                        text = "Aún no hay comentarios en este evento. ¡Escribe el primero!",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -3008,13 +3305,14 @@ fun DetalleEventoScreen(
         }
     }
 
+    // Diálogo modal para puntuar de 1 a 5 estrellas o emitir denuncia (RF 8 / RF 11 / CU 07)
     if (usuarioAValorarId != null) {
         AlertDialog(
             onDismissRequest = { usuarioAValorarId = null },
             title = { Text("Valorar a $usuarioAValorarNombre") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("PuntuaciÃ³n (1 a 5 estrellas):")
+                    Text("Puntuación (1 a 5 estrellas):")
                     Row {
                         (1..5).forEach { num ->
                             IconButton(onClick = { estrellas = num }) {
@@ -3030,7 +3328,12 @@ fun DetalleEventoScreen(
                     OutlinedTextField(
                         value = notaValoracion,
                         onValueChange = { notaValoracion = it },
-                        label = { Text("Comentario sobre su compromiso") },
+                        label = {
+                            Text(
+                                if (marcarDenuncia) "Motivo de la denuncia *"
+                                else "Comentario sobre su compromiso"
+                            )
+                        },
                         modifier = Modifier.fillMaxWidth()
                     )
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -3040,16 +3343,19 @@ fun DetalleEventoScreen(
                 }
             },
             confirmButton = {
-                Button(onClick = {
-                    eventosViewModel.emitirValoracion(
-                        evaluadoId = usuarioAValorarId!!,
-                        eventoId = eventoId,
-                        puntuacion = estrellas,
-                        nota = notaValoracion,
-                        esDenuncia = marcarDenuncia
-                    )
-                    usuarioAValorarId = null
-                }) {
+                Button(
+                    enabled = !cargando && (!marcarDenuncia || notaValoracion.isNotBlank()),
+                    onClick = {
+                        eventosViewModel.emitirValoracion(
+                            evaluadoId = usuarioAValorarId!!,
+                            eventoId = eventoId,
+                            puntuacion = estrellas,
+                            nota = notaValoracion,
+                            esDenuncia = marcarDenuncia
+                        )
+                        usuarioAValorarId = null
+                    }
+                ) {
                     Text("Enviar")
                 }
             },
@@ -3081,6 +3387,17 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import org.json.JSONObject
 
+/**
+ * ViewModel encargado del estado de los eventos, el filtrado de búsqueda,
+ * el ciclo de reservas y el tablón de comentarios y valoraciones.
+ *
+ * @see "RNF6 Mantenibilidad (MVVM)"
+ * @see "RF3 Creación de Eventos"
+ * @see "RF4 Búsqueda y Matchmaking"
+ * @see "RF5 Gestión de Reservas"
+ * @see "RF7 Comunicación Interna"
+ * @see "RF8 Sistema de Valoración"
+ */
 class EventosViewModel(application: Application) : AndroidViewModel(application) {
 
     private val repository = ApiRepository(application)
@@ -3124,7 +3441,9 @@ class EventosViewModel(application: Application) : AndroidViewModel(application)
         _mensajeError.value = null
     }
 
-    // --- BÃšSQUEDA Y MATCHMAKING (RF 4 / CU 03) ---
+    /**
+     * Descarga el catálogo de eventos activos filtrando por actividad, zona, nivel o plazas (RF 4 / CU 03).
+     */
     fun cargarEventosFiltrados(
         actividad: String? = null,
         ubicacion: String? = null,
@@ -3147,14 +3466,16 @@ class EventosViewModel(application: Application) : AndroidViewModel(application)
                     _mensajeError.value = "No se pudieron cargar los eventos"
                 }
             } catch (e: Exception) {
-                _mensajeError.value = "Error de conexiÃ³n: ${e.localizedMessage}"
+                _mensajeError.value = "Error de conexión: ${e.localizedMessage}"
             } finally {
                 _cargando.value = false
             }
         }
     }
 
-    // --- MIS EVENTOS Y RESERVAS (RF 3 / RF 5 / RF 9) ---
+    /**
+     * Carga tanto los eventos creados por el usuario como sus reservas y solicitudes (RF 3 / RF 5 / RF 9).
+     */
     fun cargarMisActividades() {
         viewModelScope.launch {
             _cargando.value = true
@@ -3175,7 +3496,9 @@ class EventosViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
-    // --- CREAR Y EDITAR EVENTO (RF 3 / RN 3 / CU 04) ---
+    /**
+     * Publica un evento nuevo exigiendo al menos 1 plaza libre inicial (RF 3 / CU 04).
+     */
     fun crearEvento(
         titulo: String,
         actividad: String,
@@ -3211,6 +3534,7 @@ class EventosViewModel(application: Application) : AndroidViewModel(application)
                 if (res.isSuccessful) {
                     _mensajeExito.value = "Evento publicado correctamente"
                     cargarEventosFiltrados()
+                    cargarMisActividades()
                     onExito()
                 } else {
                     _mensajeError.value = extraerError(res.errorBody()?.string(), "Error al crear el evento")
@@ -3223,6 +3547,10 @@ class EventosViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
+    /**
+     * Actualiza un evento existente permitiendo 0 plazas libres si ya completó su aforo,
+     * bloqueando únicamente valores negativos (RF 3 / RN 3 / CU 04).
+     */
     fun modificarEvento(
         eventoId: Long,
         titulo: String,
@@ -3234,8 +3562,13 @@ class EventosViewModel(application: Application) : AndroidViewModel(application)
         duracionTexto: String,
         onExito: () -> Unit
     ) {
-        val vacantes = vacantesTexto.toIntOrNull() ?: 1
+        val vacantes = vacantesTexto.toIntOrNull()
         val duracion = duracionTexto.toIntOrNull() ?: 60
+        if (titulo.isBlank() || actividad.isBlank() || ubicacion.isBlank() || fechaEvento.isBlank() || vacantes == null || vacantes < 0) {
+            _mensajeError.value = "Rellena todos los campos obligatorios correctamente"
+            return
+        }
+
         viewModelScope.launch {
             _cargando.value = true
             limpiarMensajes()
@@ -3255,6 +3588,7 @@ class EventosViewModel(application: Application) : AndroidViewModel(application)
                     _eventoSeleccionado.value = res.body()
                     _mensajeExito.value = "Evento actualizado y aviso enviado"
                     cargarEventosFiltrados()
+                    cargarMisActividades()
                     onExito()
                 } else {
                     _mensajeError.value = extraerError(res.errorBody()?.string(), "No se pudo modificar el evento")
@@ -3267,6 +3601,9 @@ class EventosViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
+    /**
+     * Cancela un evento organizado por el usuario actual (RN 3 / RN 4).
+     */
     fun cancelarEvento(eventoId: Long) {
         viewModelScope.launch {
             _cargando.value = true
@@ -3289,7 +3626,9 @@ class EventosViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
-    // --- DETALLE, PARTICIPANTES Y COMENTARIOS (CU 03 / CU 06) ---
+    /**
+     * Refresca la lista de inscritos/solicitudes y los comentarios del evento abierto (CU 03 / CU 06).
+     */
     fun cargarDetalleEvento(eventoId: Long) {
         viewModelScope.launch {
             try {
@@ -3307,6 +3646,9 @@ class EventosViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
+    /**
+     * Envía una solicitud de inscripción que queda pendiente de aprobación por el organizador (RF 5 / RN 9).
+     */
     fun inscribirseEvento(eventoId: Long) {
         viewModelScope.launch {
             _cargando.value = true
@@ -3314,11 +3656,11 @@ class EventosViewModel(application: Application) : AndroidViewModel(application)
             try {
                 val res = repository.inscribirseEvento(eventoId)
                 if (res.isSuccessful) {
-                    _mensajeExito.value = "Solicitud enviada. Pendiente de aprobaciÃ³n por el organizador"
+                    _mensajeExito.value = "Solicitud enviada. Pendiente de aprobación por el organizador"
                     cargarDetalleEvento(eventoId)
                     cargarMisActividades()
                 } else {
-                    _mensajeError.value = extraerError(res.errorBody()?.string(), "No se pudo solicitar la inscripciÃ³n")
+                    _mensajeError.value = extraerError(res.errorBody()?.string(), "No se pudo solicitar la inscripción")
                 }
             } catch (e: Exception) {
                 _mensajeError.value = "Error de red: ${e.localizedMessage}"
@@ -3328,6 +3670,9 @@ class EventosViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
+    /**
+     * Aprueba una solicitud pendiente y descuenta una vacante en pantalla (RN 1 / RN 9).
+     */
     fun aceptarSolicitud(reservaId: Long, eventoId: Long) {
         viewModelScope.launch {
             _cargando.value = true
@@ -3354,6 +3699,9 @@ class EventosViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
+    /**
+     * Rechaza una solicitud pendiente sin modificar las vacantes del evento (RN 9).
+     */
     fun rechazarSolicitud(reservaId: Long, eventoId: Long) {
         viewModelScope.launch {
             _cargando.value = true
@@ -3374,6 +3722,9 @@ class EventosViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
+    /**
+     * Cancela una reserva confirmada (si cumple el margen de 2 horas) o retira una solicitud pendiente (RN 4).
+     */
     fun cancelarReserva(eventoId: Long, estabaActiva: Boolean) {
         viewModelScope.launch {
             _cargando.value = true
@@ -3402,6 +3753,9 @@ class EventosViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
+    /**
+     * Publica un mensaje en el tablón del evento y lo añade al estado local (RF 7 / CU 06).
+     */
     fun publicarComentario(eventoId: Long, texto: String) {
         if (texto.isBlank()) return
         viewModelScope.launch {
@@ -3422,7 +3776,9 @@ class EventosViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
-    // --- VALORACIONES Y DENUNCIAS (RF 8 / RF 11 / CU 07) ---
+    /**
+     * Envía una puntuación post-evento y, si procede, registra una denuncia formal (RF 8 / RF 11 / CU 07).
+     */
     fun emitirValoracion(
         evaluadoId: Long,
         eventoId: Long,
@@ -3443,9 +3799,9 @@ class EventosViewModel(application: Application) : AndroidViewModel(application)
                 )
                 val res = repository.emitirValoracion(req)
                 if (res.isSuccessful) {
-                    _mensajeExito.value = if (esDenuncia) "ValoraciÃ³n y denuncia registradas" else "ValoraciÃ³n enviada"
+                    _mensajeExito.value = if (esDenuncia) "Valoración y denuncia registradas" else "Valoración enviada"
                 } else {
-                    _mensajeError.value = extraerError(res.errorBody()?.string(), "No se pudo registrar la valoraciÃ³n")
+                    _mensajeError.value = extraerError(res.errorBody()?.string(), "No se pudo registrar la valoración")
                 }
             } catch (e: Exception) {
                 _mensajeError.value = "Error de red: ${e.localizedMessage}"
@@ -3504,56 +3860,6 @@ private fun String.normalizarTexto(): String {
         .replace("\\p{InCombiningDiacriticalMarks}+".toRegex(), "")
 }
 
-// RelaciÃ³n de municipios con sus pedanÃ­as y nÃºcleos cercanos
-private val PEDANIAS_POR_MUNICIPIO: Map<String, List<String>> = mapOf(
-    "caravaca" to listOf(
-        "caravaca", "caravaca de la cruz", "barranda", "archivel", "singla",
-        "pinilla", "caneja", "navares", "la almudema", "almudema", "el moralejo",
-        "moralejo", "los prados", "royos", "la encarnacion", "encarnacion",
-        "fuentes del marques", "las fuentes", "benablon", "tarragoya"
-    ),
-    "cehegin" to listOf(
-        "cehegin", "canara", "valentin", "campillo de los jimenez", "el chaparral",
-        "burete", "algezares", "escobar"
-    ),
-    "bullas" to listOf(
-        "bullas", "la copa", "copa de bullas", "salto del usero"
-    ),
-    "moratalla" to listOf(
-        "moratalla", "benizar", "sabinar", "calasparra", "campo de san juan",
-        "zaen", "la puerta", "otazo", "inazares"
-    ),
-    "calasparra" to listOf(
-        "calasparra", "valentin", "el espinal", "caÃ±ada manzano"
-    ),
-    "murcia" to listOf(
-        "murcia", "el palmar", "espinardo", "la alberca", "alcantarilla",
-        "santomera", "beniajan", "cabezo de torres", "puente tocinos", "guadalupe",
-        "la Ã±ora", "sangonera", "algezares", "santo angel", "los garres",
-        "torreaguera", "monteagudo", "churra", "sucina", "corvera"
-    ),
-    "cartagena" to listOf(
-        "cartagena", "cabo de palos", "la manga", "los belones", "el algar",
-        "la union", "pozo estrecho", "la palma", "isla plana", "la azohia",
-        "canteras", "molinos marfagones", "perin", "tallante"
-    ),
-    "lorca" to listOf(
-        "lorca", "la hoya", "puerto lumbreras", "zarcilla de ramos", "la paca",
-        "coy", "aviles", "almendricos", "purias", "ramonete", "puntas de calnegre"
-    )
-)
-
-private fun expandirTerminosBusqueda(terminoNormalizado: String): List<String> {
-    if (terminoNormalizado.isBlank()) return emptyList()
-    val resultado = linkedSetOf(terminoNormalizado)
-    for ((claveMunicipio, localidades) in PEDANIAS_POR_MUNICIPIO) {
-        if (terminoNormalizado.contains(claveMunicipio) || claveMunicipio.contains(terminoNormalizado)) {
-            resultado.addAll(localidades)
-        }
-    }
-    return resultado.toList()
-}
-
 private fun resolverCategoriaActividad(nombreActividad: String?): String {
     if (nombreActividad.isNullOrBlank()) return "Deportivas"
     val normalizada = nombreActividad.normalizarTexto()
@@ -3564,10 +3870,17 @@ private fun resolverCategoriaActividad(nombreActividad: String?): String {
     return encontrada?.categoria ?: "Deportivas"
 }
 
+/**
+ * Pantalla principal de exploración y matchmaking de eventos con búsqueda por
+ * texto/localidad, filtros por categoría, nivel y plazas libres.
+ */
 @Composable
 fun ExplorarEventosScreen(
     eventosViewModel: EventosViewModel,
     notificaciones: List<String> = emptyList(),
+    notificacionesLeidas: Set<String> = emptySet(),
+    onMarcarNotificacionLeida: ((String) -> Unit)? = null,
+    onMarcarTodasLeidas: (() -> Unit)? = null,
     onPulsarNotificacion: ((String) -> Unit)? = null,
     onCerrarSesion: (() -> Unit)? = null,
     onAbrirDetalle: (Evento) -> Unit,
@@ -3577,7 +3890,7 @@ fun ExplorarEventosScreen(
     val cargando by eventosViewModel.cargando.collectAsState()
     val context = LocalContext.current
 
-    // CachÃ© de municipios resueltos por Geocoder para eventos que solo tenÃ­an nombre de pedanÃ­a/calle
+    // Caché de municipios y provincias resueltos dinámicamente por Geocoder
     val municipiosGeocodificados = remember { mutableStateMapOf<Long, String>() }
 
     LaunchedEffect(todosEventos) {
@@ -3589,10 +3902,11 @@ fun ExplorarEventosScreen(
                 if (ubi.isNotEmpty() && !municipiosGeocodificados.containsKey(id)) {
                     try {
                         @Suppress("DEPRECATION")
-                        val resultados = geocoder.getFromLocationName("$ubi, EspaÃ±a", 1)
+                        val resultados = geocoder.getFromLocationName("$ubi, España", 1)
                         if (!resultados.isNullOrEmpty()) {
                             val dir = resultados[0]
                             val infoExtra = listOfNotNull(
+                                dir.subLocality,
                                 dir.locality,
                                 dir.subAdminArea,
                                 dir.adminArea
@@ -3634,7 +3948,6 @@ fun ExplorarEventosScreen(
         municipiosGeocodificados.size
     ) {
         val termino = consultaBusqueda.normalizarTexto()
-        val terminosExpandidos = expandirTerminosBusqueda(termino)
 
         todosEventos.filter { ev ->
             val coincideTexto = if (termino.isEmpty()) true else {
@@ -3649,7 +3962,7 @@ fun ExplorarEventosScreen(
                     ev.nivelExigido
                 ).joinToString(" ").normalizarTexto()
 
-                terminosExpandidos.any { t -> indiceEvento.contains(t) }
+                indiceEvento.contains(termino)
             }
 
             val coincideCategoria = if (categoriaSeleccionada == "Todas") true else {
@@ -3674,6 +3987,9 @@ fun ExplorarEventosScreen(
             DeportEATopBar(
                 titulo = "Explorar",
                 notificaciones = notificaciones,
+                notificacionesLeidas = notificacionesLeidas,
+                onMarcarNotificacionLeida = onMarcarNotificacionLeida,
+                onMarcarTodasLeidas = onMarcarTodasLeidas,
                 onPulsarNotificacion = onPulsarNotificacion,
                 onCerrarSesion = onCerrarSesion
             )
@@ -3697,12 +4013,12 @@ fun ExplorarEventosScreen(
             OutlinedTextField(
                 value = consultaBusqueda,
                 onValueChange = { consultaBusqueda = it },
-                placeholder = { Text("Buscar por deporte, ciudad, pedanÃ­a, fecha...") },
+                placeholder = { Text("Buscar por deporte, ciudad, zona, fecha...") },
                 leadingIcon = { Icon(Icons.Default.Search, contentDescription = "Buscar") },
                 trailingIcon = {
                     if (consultaBusqueda.isNotEmpty()) {
                         IconButton(onClick = { consultaBusqueda = "" }) {
-                            Icon(Icons.Default.Close, contentDescription = "Borrar bÃºsqueda")
+                            Icon(Icons.Default.Close, contentDescription = "Borrar búsqueda")
                         }
                     }
                 },
@@ -3767,7 +4083,7 @@ fun ExplorarEventosScreen(
             } else if (eventosFiltrados.isEmpty()) {
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     Text(
-                        text = "No hay eventos disponibles con esos filtros.\nÂ¡Pulsa + Crear evento para publicar el primero!",
+                        text = "No hay eventos disponibles con esos filtros.\n¡Pulsa + Crear evento para publicar el primero!",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -3802,7 +4118,7 @@ fun TarjetaEvento(evento: Evento, onClick: () -> Unit) {
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = evento.titulo ?: "Sin tÃ­tulo",
+                    text = evento.titulo ?: "Sin título",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier.weight(1f)
@@ -3814,7 +4130,7 @@ fun TarjetaEvento(evento: Evento, onClick: () -> Unit) {
             }
 
             Text(
-                text = "${evento.actividad ?: ""} Â· Nivel: ${evento.nivelExigido ?: "Todos"}",
+                text = "${evento.actividad ?: ""} · Nivel: ${evento.nivelExigido ?: "Todos"}",
                 style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.secondary
             )
@@ -3876,49 +4192,71 @@ import androidx.compose.ui.unit.dp
 import com.example.deporteamatchfrontend.data.Evento
 import com.example.deporteamatchfrontend.data.Reserva
 import com.example.deporteamatchfrontend.ui.components.DeportEATopBar
+import kotlinx.coroutines.delay
 import java.time.LocalDateTime
+import java.time.ZoneId
+
+private val ZONA_MADRID: ZoneId = ZoneId.of("Europe/Madrid")
 
 private enum class EstadoVisualActividad(
     val etiqueta: String,
     val colorCirculo: Color,
     val esConcluida: Boolean
 ) {
-    SOLICITUD_PENDIENTE("Pendiente aprobaciÃ³n", Color(0xFFEF6C00), false),
-    PENDIENTE("Aceptada Â· PrÃ³xima", Color(0xFF2E7D32), false),
+    SOLICITUD_PENDIENTE("Pendiente aprobación", Color(0xFFEF6C00), false),
+    PENDIENTE("Aceptada · Próxima", Color(0xFF2E7D32), false),
     EN_DESARROLLO("En desarrollo", Color(0xFFF9A825), false),
     CONCLUIDA("Concluida", Color(0xFFD32F2F), true),
+    RECHAZADA("No admitida", Color(0xFFD32F2F), true),
     CANCELADA("Cancelada", Color(0xFFD32F2F), true)
 }
 
-private fun calcularEstadoVisual(evento: Evento, estadoReserva: String? = null): EstadoVisualActividad {
-    if (evento.estado.equals("CANCELADO", ignoreCase = true)) {
+private fun calcularEstadoVisual(
+    evento: Evento,
+    estadoReserva: String? = null,
+    ahoraMadrid: LocalDateTime = LocalDateTime.now(ZONA_MADRID)
+): EstadoVisualActividad {
+    if (evento.estado.equals("CANCELADO", ignoreCase = true) ||
+        estadoReserva.equals("CANCELADA", ignoreCase = true)
+    ) {
         return EstadoVisualActividad.CANCELADA
+    }
+    if (estadoReserva.equals("RECHAZADA", ignoreCase = true)) {
+        return EstadoVisualActividad.RECHAZADA
     }
     if (evento.estado.equals("COMPLETADO", ignoreCase = true)) {
         return EstadoVisualActividad.CONCLUIDA
-    }
-    if (estadoReserva.equals("PENDIENTE", ignoreCase = true)) {
-        return EstadoVisualActividad.SOLICITUD_PENDIENTE
     }
     return try {
         val inicio = LocalDateTime.parse(evento.fechaEvento ?: "")
         val duracionMin = (evento.duracion ?: 60).toLong()
         val fin = inicio.plusMinutes(duracionMin)
-        val ahora = LocalDateTime.now()
         when {
-            ahora.isBefore(inicio) -> EstadoVisualActividad.PENDIENTE
-            !ahora.isAfter(fin) -> EstadoVisualActividad.EN_DESARROLLO
-            else -> EstadoVisualActividad.CONCLUIDA
+            ahoraMadrid.isAfter(fin) -> EstadoVisualActividad.CONCLUIDA
+            estadoReserva.equals("PENDIENTE", ignoreCase = true) -> EstadoVisualActividad.SOLICITUD_PENDIENTE
+            ahoraMadrid.isBefore(inicio) -> EstadoVisualActividad.PENDIENTE
+            else -> EstadoVisualActividad.EN_DESARROLLO
         }
     } catch (_: Exception) {
-        EstadoVisualActividad.PENDIENTE
+        if (estadoReserva.equals("PENDIENTE", ignoreCase = true)) {
+            EstadoVisualActividad.SOLICITUD_PENDIENTE
+        } else {
+            EstadoVisualActividad.PENDIENTE
+        }
     }
 }
 
+/**
+ * Pantalla de seguimiento personal dividida en "Mis Reservas" y "Organizados por mí",
+ * con semáforo temporal en vivo (zona Europe/Madrid) entre actividades activas y concluidas.
+ */
 @Composable
 fun MisActividadesScreen(
     eventosViewModel: EventosViewModel,
     notificaciones: List<String> = emptyList(),
+    notificacionesLeidas: Set<String> = emptySet(),
+    onMarcarNotificacionLeida: ((String) -> Unit)? = null,
+    onMarcarTodasLeidas: (() -> Unit)? = null,
     onPulsarNotificacion: ((String) -> Unit)? = null,
     onCerrarSesion: (() -> Unit)? = null,
     onAbrirDetalle: (Evento) -> Unit,
@@ -3929,11 +4267,16 @@ fun MisActividadesScreen(
     val todosEventos by eventosViewModel.eventosDisponibles.collectAsState()
 
     var pestanaSeleccionada by remember { mutableIntStateOf(0) }
-    val titulos = listOf("Mis Reservas", "Organizados por mÃ­")
+    val titulos = listOf("Mis Reservas", "Organizados por mí")
+    var ahoraMadrid by remember { mutableStateOf(LocalDateTime.now(ZONA_MADRID)) }
 
     LaunchedEffect(Unit) {
         eventosViewModel.cargarEventosFiltrados()
         eventosViewModel.cargarMisActividades()
+        while (true) {
+            delay(5_000)
+            ahoraMadrid = LocalDateTime.now(ZONA_MADRID)
+        }
     }
 
     Scaffold(
@@ -3941,6 +4284,9 @@ fun MisActividadesScreen(
             DeportEATopBar(
                 titulo = "Mis Eventos",
                 notificaciones = notificaciones,
+                notificacionesLeidas = notificacionesLeidas,
+                onMarcarNotificacionLeida = onMarcarNotificacionLeida,
+                onMarcarTodasLeidas = onMarcarTodasLeidas,
                 onPulsarNotificacion = onPulsarNotificacion,
                 onCerrarSesion = onCerrarSesion
             )
@@ -3974,7 +4320,12 @@ fun MisActividadesScreen(
 
             val listaItems: List<Pair<Evento, String?>> = if (pestanaSeleccionada == 0) {
                 misReservas
-                    .filter { it.estado == "ACTIVA" || it.estado == "PENDIENTE" }
+                    .filter {
+                        it.estado == "ACTIVA" ||
+                                it.estado == "PENDIENTE" ||
+                                it.estado == "RECHAZADA" ||
+                                it.estado == "CANCELADA"
+                    }
                     .mapNotNull { reserva ->
                         val ev = todosEventos.find { it.id == reserva.evento?.id }
                             ?: reserva.evento?.aEventoPrincipal()
@@ -3984,11 +4335,11 @@ fun MisActividadesScreen(
                 misEventosCreados.map { it to null }
             }
 
-            val pendientesYEnCurso = remember(listaItems) {
-                listaItems.filter { (ev, est) -> !calcularEstadoVisual(ev, est).esConcluida }
+            val pendientesYEnCurso = remember(listaItems, ahoraMadrid) {
+                listaItems.filter { (ev, est) -> !calcularEstadoVisual(ev, est, ahoraMadrid).esConcluida }
             }
-            val concluidas = remember(listaItems) {
-                listaItems.filter { (ev, est) -> calcularEstadoVisual(ev, est).esConcluida }
+            val concluidas = remember(listaItems, ahoraMadrid) {
+                listaItems.filter { (ev, est) -> calcularEstadoVisual(ev, est, ahoraMadrid).esConcluida }
             }
 
             if (listaItems.isEmpty()) {
@@ -3996,7 +4347,7 @@ fun MisActividadesScreen(
                     text = if (pestanaSeleccionada == 0)
                         "No tienes reservas ni solicitudes activas actualmente."
                     else
-                        "AÃºn no has organizado ningÃºn evento. Â¡Pulsa + Crear evento!",
+                        "Aún no has organizado ningún evento. ¡Pulsa + Crear evento!",
                     modifier = Modifier.padding(16.dp)
                 )
             } else {
@@ -4026,6 +4377,7 @@ fun MisActividadesScreen(
                             TarjetaActividadConEstado(
                                 evento = evento,
                                 estadoReserva = estadoRes,
+                                ahoraMadrid = ahoraMadrid,
                                 onClick = { onAbrirDetalle(evento) }
                             )
                         }
@@ -4045,7 +4397,7 @@ fun MisActividadesScreen(
                     if (concluidas.isEmpty()) {
                         item {
                             Text(
-                                text = "AÃºn no tienes actividades finalizadas.",
+                                text = "Aún no tienes actividades finalizadas.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -4055,6 +4407,7 @@ fun MisActividadesScreen(
                             TarjetaActividadConEstado(
                                 evento = evento,
                                 estadoReserva = estadoRes,
+                                ahoraMadrid = ahoraMadrid,
                                 onClick = { onAbrirDetalle(evento) }
                             )
                         }
@@ -4069,9 +4422,12 @@ fun MisActividadesScreen(
 private fun TarjetaActividadConEstado(
     evento: Evento,
     estadoReserva: String? = null,
+    ahoraMadrid: LocalDateTime,
     onClick: () -> Unit
 ) {
-    val estadoVisual = remember(evento, estadoReserva) { calcularEstadoVisual(evento, estadoReserva) }
+    val estadoVisual = remember(evento, estadoReserva, ahoraMadrid) {
+        calcularEstadoVisual(evento, estadoReserva, ahoraMadrid)
+    }
 
     ElevatedCard(
         modifier = Modifier
@@ -4096,7 +4452,7 @@ private fun TarjetaActividadConEstado(
                     fontWeight = FontWeight.Bold
                 )
                 Text(
-                    text = "${evento.actividad ?: ""} Â· Nivel ${evento.nivelExigido ?: ""}",
+                    text = "${evento.actividad ?: ""} · Nivel ${evento.nivelExigido ?: ""}",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.secondary,
                     fontWeight = FontWeight.Medium
@@ -4211,11 +4567,19 @@ import com.example.deporteamatchfrontend.repository.ApiRepository
 import com.example.deporteamatchfrontend.ui.components.*
 import kotlinx.coroutines.launch
 
+/**
+ * Pantalla del perfil personal del usuario: avatar, métricas de actividad,
+ * bandejas desplegables de avisos, amigos/solicitudes y valoraciones recibidas,
+ * edición de deportes/nivel y eliminación definitiva de la cuenta.
+ */
 @OptIn(ExperimentalGlideComposeApi::class)
 @Composable
 fun PerfilScreen(
     perfilViewModel: PerfilViewModel,
     abrirEnAmigos: Boolean = false,
+    notificacionesLeidas: Set<String> = emptySet(),
+    onMarcarNotificacionLeida: ((String) -> Unit)? = null,
+    onMarcarTodasLeidas: (() -> Unit)? = null,
     onPulsarNotificacion: ((String) -> Unit)? = null,
     onVerPerfilUsuario: ((Long) -> Unit)? = null,
     navigateToLogin: () -> Unit
@@ -4292,8 +4656,11 @@ fun PerfilScreen(
             DeportEATopBar(
                 titulo = "Mi Perfil",
                 notificaciones = avisos,
+                notificacionesLeidas = notificacionesLeidas,
+                onMarcarNotificacionLeida = onMarcarNotificacionLeida,
+                onMarcarTodasLeidas = onMarcarTodasLeidas,
                 onPulsarNotificacion = { aviso ->
-                    if (aviso.startsWith("ðŸ¤")) {
+                    if (aviso.startsWith("🤝")) {
                         amigosExpandidos = true
                     }
                     onPulsarNotificacion?.invoke(aviso)
@@ -4336,14 +4703,14 @@ fun PerfilScreen(
                 }
             }
             Text(
-                text = if (fotoSeleccionadaUri != null) "Nueva foto lista para guardar" else "Toca el cÃ­rculo para cambiar foto",
+                text = if (fotoSeleccionadaUri != null) "Nueva foto lista para guardar" else "Toca el círculo para cambiar foto",
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            // Tarjeta de estadÃ­sticas
+            // Tarjeta de estadísticas
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
@@ -4399,10 +4766,10 @@ fun PerfilScreen(
                                 modifier = Modifier.size(18.dp)
                             )
                         }
-                        Text("ValoraciÃ³n", style = MaterialTheme.typography.labelMedium)
+                        Text("Valoración", style = MaterialTheme.typography.labelMedium)
                         val totalVal = stats.totalValoraciones ?: 0
                         Text(
-                            text = if (totalVal == 0) "Sin reseÃ±as aÃºn" else "($totalVal reseÃ±as)",
+                            text = if (totalVal == 0) "Sin reseñas aún" else "($totalVal reseñas)",
                             style = MaterialTheme.typography.labelSmall,
                             color = if (totalVal == 0) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary,
                             fontWeight = FontWeight.SemiBold
@@ -4450,7 +4817,8 @@ fun PerfilScreen(
                                         modifier = Modifier
                                             .fillMaxWidth()
                                             .clickable {
-                                                if (aviso.startsWith("ðŸ¤")) {
+                                                onMarcarNotificacionLeida?.invoke(aviso)
+                                                if (aviso.startsWith("🤝")) {
                                                     amigosExpandidos = true
                                                 }
                                                 onPulsarNotificacion?.invoke(aviso)
@@ -4479,14 +4847,14 @@ fun PerfilScreen(
             // Desplegable de Amigos y Solicitudes
             Spacer(modifier = Modifier.height(10.dp))
             OutlinedCard(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable { amigosExpandidos = !amigosExpandidos },
+                modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(12.dp)
             ) {
                 Column(modifier = Modifier.padding(12.dp)) {
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { amigosExpandidos = !amigosExpandidos },
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -4505,7 +4873,7 @@ fun PerfilScreen(
                             if (solicitudesAmistad.isNotEmpty()) {
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Text(
-                                    text = "Â· ${solicitudesAmistad.size} solicitud(es)",
+                                    text = "· ${solicitudesAmistad.size} solicitud(es)",
                                     color = MaterialTheme.colorScheme.primary,
                                     fontWeight = FontWeight.Bold,
                                     style = MaterialTheme.typography.labelSmall
@@ -4550,7 +4918,7 @@ fun PerfilScreen(
                                             style = MaterialTheme.typography.bodyMedium
                                         )
                                         Text(
-                                            text = "Nivel ${sol.nivelDeportivo ?: "Intermedio"} Â· Ver perfil",
+                                            text = "Nivel ${sol.nivelDeportivo ?: "Intermedio"} · Ver perfil",
                                             style = MaterialTheme.typography.labelSmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
@@ -4593,7 +4961,7 @@ fun PerfilScreen(
 
                         if (listaAmigos.isEmpty()) {
                             Text(
-                                text = "AÃºn no tienes amigos aÃ±adidos. Entra en un evento y pulsa sobre el nombre de cualquier participante para ver su perfil y enviarle solicitud.",
+                                text = "Aún no tienes amigos añadidos. Entra en un evento y pulsa sobre el nombre de cualquier participante para ver su perfil y enviarle solicitud.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -4617,7 +4985,7 @@ fun PerfilScreen(
                                             style = MaterialTheme.typography.bodyMedium
                                         )
                                         Text(
-                                            text = "Nivel ${amigo.nivelDeportivo ?: "Intermedio"} Â· Toca para abrir su muro",
+                                            text = "Nivel ${amigo.nivelDeportivo ?: "Intermedio"} · Toca para abrir su muro",
                                             style = MaterialTheme.typography.labelSmall,
                                             color = MaterialTheme.colorScheme.secondary
                                         )
@@ -4636,14 +5004,14 @@ fun PerfilScreen(
             // Desplegable de valoraciones recibidas
             Spacer(modifier = Modifier.height(10.dp))
             OutlinedCard(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable { valoracionesExpandidas = !valoracionesExpandidas },
+                modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(12.dp)
             ) {
                 Column(modifier = Modifier.padding(12.dp)) {
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { valoracionesExpandidas = !valoracionesExpandidas },
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -4669,7 +5037,7 @@ fun PerfilScreen(
                         Spacer(modifier = Modifier.height(8.dp))
                         if (valoracionesRecibidas.isEmpty()) {
                             Text(
-                                text = "TodavÃ­a no has recibido valoraciones. Cuando participes en eventos y finalicen, tus compaÃ±eros podrÃ¡n puntuarte.",
+                                text = "Todavía no has recibido valoraciones. Cuando participes en eventos y finalicen, tus compañeros podrán puntuarte.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -4682,7 +5050,7 @@ fun PerfilScreen(
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Text(
-                                        text = valItem.evaluadorNombre ?: "CompaÃ±ero",
+                                        text = valItem.evaluadorNombre ?: "Compañero",
                                         fontWeight = FontWeight.Bold,
                                         style = MaterialTheme.typography.labelMedium
                                     )
@@ -4817,7 +5185,7 @@ fun PerfilScreen(
             onDismissRequest = { confirmarEliminarCuenta = false },
             title = { Text("Eliminar cuenta permanentemente") },
             text = {
-                Text("Â¿EstÃ¡s seguro? Se cancelarÃ¡n tus eventos y reservas futuras, se eliminarÃ¡n tus amistades y tus datos personales quedarÃ¡n anonimizados conservando el historial finalizado de forma irreversible.")
+                Text("¿Estás seguro? Esta acción es irreversible y eliminará permanentemente tu perfil, tus eventos creados, tus reservas, tus amistades y tus comentarios y valoraciones asociadas.")
             },
             confirmButton = {
                 Button(
@@ -4827,7 +5195,7 @@ fun PerfilScreen(
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
                 ) {
-                    Text("SÃ­, eliminar")
+                    Text("Sí, eliminar")
                 }
             },
             dismissButton = {
@@ -4845,6 +5213,7 @@ ARCHIVO: C:\Users\tony_\Proyectos\DeportEA-Match\Frontend\app\src\main\java\com\
 package com.example.deporteamatchfrontend.screen.perfil
 
 import android.app.Application
+import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
@@ -4862,9 +5231,15 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
 
+/**
+ * ViewModel del perfil privado del usuario autenticado: gestiona la carga
+ * de datos personales, estadísticas, persistencia local de notificaciones leídas,
+ * compresión/codificación de foto de perfil en Base64 y borrado de cuenta.
+ */
 class PerfilViewModel(application: Application) : AndroidViewModel(application) {
 
     private val repository = ApiRepository(application)
+    private val prefsNotif = application.getSharedPreferences("deportea_notificaciones", Context.MODE_PRIVATE)
 
     private val _perfil = MutableStateFlow<PerfilUsuario?>(null)
     val perfil: StateFlow<PerfilUsuario?> = _perfil.asStateFlow()
@@ -4872,11 +5247,30 @@ class PerfilViewModel(application: Application) : AndroidViewModel(application) 
     private val _estadisticas = MutableStateFlow(EstadisticasUsuario())
     val estadisticas: StateFlow<EstadisticasUsuario> = _estadisticas.asStateFlow()
 
+    private val _notificacionesLeidas = MutableStateFlow<Set<String>>(
+        prefsNotif.getStringSet("leidas", emptySet())?.toSet() ?: emptySet()
+    )
+    val notificacionesLeidas: StateFlow<Set<String>> = _notificacionesLeidas.asStateFlow()
+
     private val _cargando = MutableStateFlow(false)
     val cargando: StateFlow<Boolean> = _cargando.asStateFlow()
 
     private val _mensaje = MutableStateFlow<String?>(null)
     val mensaje: StateFlow<String?> = _mensaje.asStateFlow()
+
+    fun marcarNotificacionComoLeida(aviso: String) {
+        val actualizadas = _notificacionesLeidas.value + aviso
+        prefsNotif.edit().putStringSet("leidas", actualizadas).apply()
+        _notificacionesLeidas.value = actualizadas
+    }
+
+    fun marcarTodasComoLeidas() {
+        val todas = _estadisticas.value.notificaciones.orEmpty().filterNotNull()
+        if (todas.isEmpty()) return
+        val actualizadas = _notificacionesLeidas.value + todas
+        prefsNotif.edit().putStringSet("leidas", actualizadas).apply()
+        _notificacionesLeidas.value = actualizadas
+    }
 
     fun cargarDatosPerfil() {
         viewModelScope.launch {
@@ -5004,11 +5398,18 @@ import com.example.deporteamatchfrontend.ui.components.ListaDeportesPerfilCard
 import com.example.deporteamatchfrontend.ui.components.parsearBiografiaADeportes
 import kotlinx.coroutines.launch
 
+/**
+ * Pantalla del perfil público de otro deportista: muestra su foto, nivel,
+ * estadísticas, disciplinas deportivas, acciones dinámicas de amistad y su muro social.
+ */
 @OptIn(ExperimentalGlideComposeApi::class)
 @Composable
 fun PerfilPublicoScreen(
     usuarioId: Long,
     notificaciones: List<String> = emptyList(),
+    notificacionesLeidas: Set<String> = emptySet(),
+    onMarcarNotificacionLeida: ((String) -> Unit)? = null,
+    onMarcarTodasLeidas: (() -> Unit)? = null,
     onPulsarNotificacion: ((String) -> Unit)? = null,
     onVolver: () -> Unit
 ) {
@@ -5044,6 +5445,9 @@ fun PerfilPublicoScreen(
             DeportEATopBar(
                 titulo = perfil?.nombre ?: "Perfil Deportista",
                 notificaciones = notificaciones,
+                notificacionesLeidas = notificacionesLeidas,
+                onMarcarNotificacionLeida = onMarcarNotificacionLeida,
+                onMarcarTodasLeidas = onMarcarTodasLeidas,
                 onPulsarNotificacion = onPulsarNotificacion,
                 navigateBack = onVolver
             )
@@ -5106,14 +5510,14 @@ fun PerfilPublicoScreen(
                 )
                 Text(
                     text = listOfNotNull(
-                        p.edad?.let { "$it aÃ±os" },
+                        p.edad?.let { "$it años" },
                         p.nivelDeportivo?.let { "Nivel $it" }
-                    ).joinToString(" Â· "),
+                    ).joinToString(" · "),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.secondary
                 )
 
-                // BotÃ³n dinÃ¡mico de amistad
+                // Botón dinámico de amistad
                 when (p.estadoAmistad) {
                     "NINGUNA" -> {
                         Button(
@@ -5131,7 +5535,7 @@ fun PerfilPublicoScreen(
                         ) {
                             Icon(Icons.Default.PersonAdd, contentDescription = null)
                             Spacer(modifier = Modifier.width(8.dp))
-                            Text("Enviar peticiÃ³n de amistad", fontWeight = FontWeight.Bold)
+                            Text("Enviar petición de amistad", fontWeight = FontWeight.Bold)
                         }
                     }
                     "PENDIENTE_ENVIADA" -> {
@@ -5162,7 +5566,7 @@ fun PerfilPublicoScreen(
                                     p.amistadId?.let { id ->
                                         scope.launch {
                                             repository.aceptarAmistad(id)
-                                            avisoAccion = "Â¡Ahora sois amigos!"
+                                            avisoAccion = "¡Ahora sois amigos!"
                                             recargar()
                                         }
                                     }
@@ -5219,7 +5623,7 @@ fun PerfilPublicoScreen(
                     Text(avisoAccion!!, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodySmall)
                 }
 
-                // EstadÃ­sticas
+                // Estadísticas
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
@@ -5241,7 +5645,7 @@ fun PerfilPublicoScreen(
                                 Text(p.valoracionMedia ?: "Nuevo", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                                 Icon(Icons.Default.Star, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
                             }
-                            Text("(${p.totalValoraciones ?: 0} reseÃ±as)", style = MaterialTheme.typography.labelSmall)
+                            Text("(${p.totalValoraciones ?: 0} reseñas)", style = MaterialTheme.typography.labelSmall)
                         }
                     }
                 }
@@ -5268,7 +5672,7 @@ fun PerfilPublicoScreen(
                     val mensajes = p.mensajesMuro.orEmpty()
                     if (mensajes.isEmpty()) {
                         Text(
-                            text = "AÃºn no hay mensajes en este muro. Â¡Saluda a tu amigo!",
+                            text = "Aún no hay mensajes en este muro. ¡Saluda a tu amigo!",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.fillMaxWidth()
@@ -5356,6 +5760,10 @@ private data class DestinoBottomBar(
     val iconoInactivo: ImageVector
 )
 
+/**
+ * Barra de navegación inferior de tres secciones principales:
+ * Explorar (0), Mis Eventos (1) y Perfil (2).
+ */
 @Composable
 fun DeportEABottomBar(
     seccionActual: Int,
@@ -5417,12 +5825,20 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.deporteamatchfrontend.R
 
+/**
+ * Barra superior reutilizable con identidad visual de DeportEA Match,
+ * navegación hacia atrás opcional, botón de cierre de sesión y campanita
+ * de notificaciones con insignia de avisos no leídos.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DeportEATopBar(
     titulo: String,
     navigateBack: (() -> Unit)? = null,
     notificaciones: List<String> = emptyList(),
+    notificacionesLeidas: Set<String>? = null,
+    onMarcarNotificacionLeida: ((String) -> Unit)? = null,
+    onMarcarTodasLeidas: (() -> Unit)? = null,
     mostrarCampanita: Boolean = true,
     onPulsarNotificacion: ((String) -> Unit)? = null,
     onCerrarSesion: (() -> Unit)? = null,
@@ -5433,24 +5849,39 @@ fun DeportEATopBar(
         context.getSharedPreferences("deportea_notificaciones", Context.MODE_PRIVATE)
     }
 
-    var leidas by remember {
+    var leidasLocal by remember {
         mutableStateOf(prefs.getStringSet("leidas", emptySet())?.toSet() ?: emptySet())
     }
     var mostrarPanelAvisos by remember { mutableStateOf(false) }
 
     LaunchedEffect(notificaciones, mostrarPanelAvisos) {
-        leidas = prefs.getStringSet("leidas", emptySet())?.toSet() ?: emptySet()
+        leidasLocal = prefs.getStringSet("leidas", emptySet())?.toSet() ?: emptySet()
     }
 
-    val sinLeer = remember(notificaciones, leidas) {
-        notificaciones.filterNot { it in leidas }
+    val leidasEfectivas = notificacionesLeidas ?: leidasLocal
+
+    val sinLeer = remember(notificaciones, leidasEfectivas) {
+        notificaciones.filterNot { it in leidasEfectivas }
     }
 
-    fun marcarComoLeidas(lista: List<String>) {
-        if (lista.isEmpty()) return
-        val actualizadas = HashSet(leidas).apply { addAll(lista) }
-        prefs.edit().putStringSet("leidas", actualizadas).apply()
-        leidas = actualizadas
+    fun marcarUnaComoLeida(aviso: String) {
+        if (onMarcarNotificacionLeida != null) {
+            onMarcarNotificacionLeida(aviso)
+        } else {
+            val actualizadas = HashSet(leidasLocal).apply { add(aviso) }
+            prefs.edit().putStringSet("leidas", actualizadas).apply()
+            leidasLocal = actualizadas
+        }
+    }
+
+    fun marcarTodas() {
+        if (onMarcarTodasLeidas != null) {
+            onMarcarTodasLeidas()
+        } else if (sinLeer.isNotEmpty()) {
+            val actualizadas = HashSet(leidasLocal).apply { addAll(sinLeer) }
+            prefs.edit().putStringSet("leidas", actualizadas).apply()
+            leidasLocal = actualizadas
+        }
     }
 
     TopAppBar(
@@ -5481,7 +5912,7 @@ fun DeportEATopBar(
                 IconButton(onClick = navigateBack) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = "Volver atrÃ¡s"
+                        contentDescription = "Volver atrás"
                     )
                 }
             }
@@ -5495,13 +5926,13 @@ fun DeportEATopBar(
                 ) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Filled.ExitToApp,
-                        contentDescription = "Cerrar sesiÃ³n",
+                        contentDescription = "Cerrar sesión",
                         tint = MaterialTheme.colorScheme.error,
                         modifier = Modifier.size(19.dp)
                     )
                     Spacer(modifier = Modifier.width(3.dp))
                     Text(
-                        text = "Cerrar sesiÃ³n",
+                        text = "Cerrar sesión",
                         color = MaterialTheme.colorScheme.error,
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.Bold,
@@ -5541,10 +5972,7 @@ fun DeportEATopBar(
     if (mostrarPanelAvisos) {
         val avisosRecientes = notificaciones.asReversed()
         AlertDialog(
-            onDismissRequest = {
-                marcarComoLeidas(sinLeer)
-                mostrarPanelAvisos = false
-            },
+            onDismissRequest = { mostrarPanelAvisos = false },
             title = { Text("Avisos y Actividad") },
             text = {
                 if (avisosRecientes.isEmpty()) {
@@ -5560,7 +5988,7 @@ fun DeportEATopBar(
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         avisosRecientes.forEach { aviso ->
-                            val esNuevo = aviso !in leidas
+                            val esNuevo = aviso !in leidasEfectivas
                             Surface(
                                 shape = RoundedCornerShape(10.dp),
                                 color = if (esNuevo) {
@@ -5571,7 +5999,7 @@ fun DeportEATopBar(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .clickable {
-                                        marcarComoLeidas(sinLeer)
+                                        marcarUnaComoLeida(aviso)
                                         mostrarPanelAvisos = false
                                         onPulsarNotificacion?.invoke(aviso)
                                     }
@@ -5611,11 +6039,15 @@ fun DeportEATopBar(
                     }
                 }
             },
+            dismissButton = {
+                if (sinLeer.isNotEmpty()) {
+                    TextButton(onClick = { marcarTodas() }) {
+                        Text("Marcar todas como leídas")
+                    }
+                }
+            },
             confirmButton = {
-                TextButton(onClick = {
-                    marcarComoLeidas(sinLeer)
-                    mostrarPanelAvisos = false
-                }) {
+                TextButton(onClick = { mostrarPanelAvisos = false }) {
                     Text("Cerrar")
                 }
             }
@@ -5650,6 +6082,11 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import kotlin.math.roundToInt
 
+/**
+ * Catálogo maestro de actividades (Deportivas, Sociodeportivas, Culturales,
+ * Ocio y Con mascotas), utilidades de cálculo/parseo de nivel 0-10 y componentes
+ * de selección y visualización de perfil deportivo.
+ */
 data class ActividadCatalogo(
     val nombre: String,
     val categoria: String
@@ -5665,63 +6102,63 @@ val CATEGORIAS_ACTIVIDADES = listOf(
 )
 
 val CATALOGO_ACTIVIDADES = listOf(
-    // --- DEPORTIVAS (mÃ¡s practicadas a nivel estatal) ---
-    ActividadCatalogo("FÃºtbol 11 / FÃºtbol 7", "Deportivas"),
-    ActividadCatalogo("FÃºtbol Sala", "Deportivas"),
+    // --- DEPORTIVAS (más practicadas a nivel estatal) ---
+    ActividadCatalogo("Fútbol 11 / Fútbol 7", "Deportivas"),
+    ActividadCatalogo("Fútbol Sala", "Deportivas"),
     ActividadCatalogo("Baloncesto", "Deportivas"),
-    ActividadCatalogo("PÃ¡del", "Deportivas"),
+    ActividadCatalogo("Pádel", "Deportivas"),
     ActividadCatalogo("Tenis", "Deportivas"),
     ActividadCatalogo("Running / Atletismo", "Deportivas"),
     ActividadCatalogo("Ciclismo de Carretera", "Deportivas"),
-    ActividadCatalogo("MTB / Ciclismo de MontaÃ±a", "Deportivas"),
-    ActividadCatalogo("NataciÃ³n", "Deportivas"),
-    ActividadCatalogo("Gimnasio / MusculaciÃ³n", "Deportivas"),
+    ActividadCatalogo("MTB / Ciclismo de Montaña", "Deportivas"),
+    ActividadCatalogo("Natación", "Deportivas"),
+    ActividadCatalogo("Gimnasio / Musculación", "Deportivas"),
     ActividadCatalogo("Fitness / Clases Dirigidas", "Deportivas"),
     ActividadCatalogo("CrossFit / Funcional", "Deportivas"),
     ActividadCatalogo("Calistenia", "Deportivas"),
-    ActividadCatalogo("Voleibol / VÃ³ley Playa", "Deportivas"),
+    ActividadCatalogo("Voleibol / Vóley Playa", "Deportivas"),
     ActividadCatalogo("Balonmano", "Deportivas"),
-    ActividadCatalogo("BÃ¡dminton", "Deportivas"),
+    ActividadCatalogo("Bádminton", "Deportivas"),
     ActividadCatalogo("Tenis de Mesa", "Deportivas"),
-    ActividadCatalogo("FrontÃ³n / Pelota", "Deportivas"),
+    ActividadCatalogo("Frontón / Pelota", "Deportivas"),
     ActividadCatalogo("Golf", "Deportivas"),
     ActividadCatalogo("Patinaje / Skate", "Deportivas"),
-    ActividadCatalogo("Escalada / RocÃ³dromo", "Deportivas"),
+    ActividadCatalogo("Escalada / Rocódromo", "Deportivas"),
     ActividadCatalogo("Yoga / Pilates", "Deportivas"),
     ActividadCatalogo("Artes Marciales (Judo, Karate, Taekwondo)", "Deportivas"),
     ActividadCatalogo("Boxeo / Kickboxing", "Deportivas"),
-    ActividadCatalogo("PiragÃ¼ismo / Kayak / Paddle Surf", "Deportivas"),
+    ActividadCatalogo("Piragüismo / Kayak / Paddle Surf", "Deportivas"),
     ActividadCatalogo("Surf / Windsurf / Vela", "Deportivas"),
-    ActividadCatalogo("EsquÃ­ / Snowboard", "Deportivas"),
-    ActividadCatalogo("TriatlÃ³n / DuatlÃ³n", "Deportivas"),
+    ActividadCatalogo("Esquí / Snowboard", "Deportivas"),
+    ActividadCatalogo("Triatlón / Duatlón", "Deportivas"),
     ActividadCatalogo("Rugby", "Deportivas"),
     ActividadCatalogo("Hockey", "Deportivas"),
 
     // --- SOCIODEPORTIVAS Y NATURALEZA ---
-    ActividadCatalogo("Senderismo / Rutas de MontaÃ±a", "Sociodeportivas"),
+    ActividadCatalogo("Senderismo / Rutas de Montaña", "Sociodeportivas"),
     ActividadCatalogo("Trail Running", "Sociodeportivas"),
-    ActividadCatalogo("Carreras de OrientaciÃ³n", "Sociodeportivas"),
+    ActividadCatalogo("Carreras de Orientación", "Sociodeportivas"),
     ActividadCatalogo("Carreras Populares (5K / 10K / Media)", "Sociodeportivas"),
-    ActividadCatalogo("Marcha NÃ³rdica / Caminatas Saludables", "Sociodeportivas"),
+    ActividadCatalogo("Marcha Nórdica / Caminatas Saludables", "Sociodeportivas"),
     ActividadCatalogo("Cicloturismo / Quedadas en Bici", "Sociodeportivas"),
     ActividadCatalogo("Rutas en Patines en Grupo", "Sociodeportivas"),
     ActividadCatalogo("Quedadas Multideporte", "Sociodeportivas"),
     ActividadCatalogo("Torneos Amateur / Pachangas", "Sociodeportivas"),
     ActividadCatalogo("Gymkhanas y Juegos al Aire Libre", "Sociodeportivas"),
-    ActividadCatalogo("Plogging (Deporte y EcologÃ­a)", "Sociodeportivas"),
+    ActividadCatalogo("Plogging (Deporte y Ecología)", "Sociodeportivas"),
     ActividadCatalogo("Acampada / Vivac en Naturaleza", "Sociodeportivas"),
 
     // --- CULTURALES ---
     ActividadCatalogo("Rutas Culturales y Patrimonio", "Culturales"),
     ActividadCatalogo("Visitas a Museos y Exposiciones", "Culturales"),
-    ActividadCatalogo("FotografÃ­a Urbana y Naturaleza", "Culturales"),
+    ActividadCatalogo("Fotografía Urbana y Naturaleza", "Culturales"),
     ActividadCatalogo("Intercambio de Idiomas", "Culturales"),
-    ActividadCatalogo("CinefÃ³rum / Teatro / Artes EscÃ©nicas", "Culturales"),
-    ActividadCatalogo("Conciertos y MÃºsica en Vivo", "Culturales"),
+    ActividadCatalogo("Cinefórum / Teatro / Artes Escénicas", "Culturales"),
+    ActividadCatalogo("Conciertos y Música en Vivo", "Culturales"),
     ActividadCatalogo("Club de Lectura / Tertulias", "Culturales"),
-    ActividadCatalogo("Talleres de Pintura / CerÃ¡mica", "Culturales"),
-    ActividadCatalogo("GastronomÃ­a y Catas Culturales", "Culturales"),
-    ActividadCatalogo("AstronomÃ­a / ObservaciÃ³n Nocturna", "Culturales"),
+    ActividadCatalogo("Talleres de Pintura / Cerámica", "Culturales"),
+    ActividadCatalogo("Gastronomía y Catas Culturales", "Culturales"),
+    ActividadCatalogo("Astronomía / Observación Nocturna", "Culturales"),
 
     // --- OCIO Y TIEMPO LIBRE ---
     ActividadCatalogo("Juegos de Mesa y Estrategia", "Ocio"),
@@ -5730,9 +6167,9 @@ val CATALOGO_ACTIVIDADES = listOf(
     ActividadCatalogo("Escape Rooms", "Ocio"),
     ActividadCatalogo("Baile Social (Salsa, Bachata, Swing)", "Ocio"),
     ActividadCatalogo("Bolos / Billar / Dardos", "Ocio"),
-    ActividadCatalogo("Senderismo GastronÃ³mico / Ruta de Tapas", "Ocio"),
+    ActividadCatalogo("Senderismo Gastronómico / Ruta de Tapas", "Ocio"),
     ActividadCatalogo("Picnics y Quedadas en Parques", "Ocio"),
-    ActividadCatalogo("Geocaching / BÃºsqueda del Tesoro", "Ocio"),
+    ActividadCatalogo("Geocaching / Búsqueda del Tesoro", "Ocio"),
     ActividadCatalogo("Voluntariado Social y Comunitario", "Ocio"),
 
     // --- ACTIVIDADES CON MASCOTAS ---
@@ -5774,7 +6211,7 @@ fun formatearDeportesABiografia(
         partes.add("Deportes: $listaDeportes")
     }
     if (notaExtra.isNotBlank()) {
-        partes.add("Sobre mÃ­: ${notaExtra.trim()}")
+        partes.add("Sobre mí: ${notaExtra.trim()}")
     }
     return partes.joinToString("\n")
 }
@@ -5799,8 +6236,8 @@ fun parsearBiografiaADeportes(biografia: String?): Pair<HashMap<String, Int>, St
                     }
                 }
             }
-            linea.startsWith("Sobre mÃ­:") -> {
-                notaExtra = linea.removePrefix("Sobre mÃ­:").trim()
+            linea.startsWith("Sobre mí:") -> {
+                notaExtra = linea.removePrefix("Sobre mí:").trim()
             }
         }
     }
@@ -5861,17 +6298,17 @@ fun FilaBotonesNivel(
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Text(
-                text = "0â€“4 Principiante",
+                text = "0–4 Principiante",
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Text(
-                text = "5â€“7 Intermedio",
+                text = "5–7 Intermedio",
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Text(
-                text = "8â€“10 Avanzado",
+                text = "8–10 Avanzado",
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -5892,7 +6329,7 @@ fun SelectorDeportesConNivel(
     var categoriaSeleccionada by remember { mutableStateOf("Todas") }
     var mostrarListaCompleta by remember { mutableStateOf(false) }
 
-    // Estado para la opciÃ³n "Otro deporte / actividad"
+    // Estado para la opción "Otro deporte / actividad"
     var mostrarOtro by remember { mutableStateOf(false) }
     var nombreOtro by remember { mutableStateOf("") }
     var nivelOtro by remember { mutableIntStateOf(5) }
@@ -5935,12 +6372,12 @@ fun SelectorDeportesConNivel(
             onValueChange = { filtroBusqueda = it },
             modifier = Modifier.fillMaxWidth(),
             singleLine = true,
-            placeholder = { Text("Buscar (ej. orientaciÃ³n, mascotas, museos, pÃ¡del...)") },
+            placeholder = { Text("Buscar (ej. orientación, mascotas, museos, pádel...)") },
             leadingIcon = { Icon(Icons.Default.Search, contentDescription = "Buscar") },
             trailingIcon = {
                 if (filtroBusqueda.isNotEmpty()) {
                     IconButton(onClick = { filtroBusqueda = "" }) {
-                        Icon(Icons.Default.Close, contentDescription = "Limpiar bÃºsqueda")
+                        Icon(Icons.Default.Close, contentDescription = "Limpiar búsqueda")
                     }
                 }
             },
@@ -5950,7 +6387,7 @@ fun SelectorDeportesConNivel(
             )
         )
 
-        // Filtro rÃ¡pido por tipo de actividad
+        // Filtro rápido por tipo de actividad
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -6012,7 +6449,7 @@ fun SelectorDeportesConNivel(
                 )
             }
 
-            // OpciÃ³n siempre visible: Otro deporte / actividad
+            // Opción siempre visible: Otro deporte / actividad
             FilterChip(
                 selected = mostrarOtro,
                 onClick = {
@@ -6073,7 +6510,7 @@ fun SelectorDeportesConNivel(
                                 .padding(horizontal = 10.dp, vertical = 4.dp)
                         ) {
                             Text(
-                                text = "$nivelOtro/10 Â· $etiquetaOtro",
+                                text = "$nivelOtro/10 · $etiquetaOtro",
                                 color = textoOtro,
                                 style = MaterialTheme.typography.labelMedium,
                                 fontWeight = FontWeight.Bold
@@ -6097,7 +6534,7 @@ fun SelectorDeportesConNivel(
                             onSeleccionChange(nuevoMapa)
                         },
                         label = { Text("Indica el tipo de deporte o actividad *") },
-                        placeholder = { Text("Ej. Esgrima, Petanca, CerÃ¡mica, Surf...") },
+                        placeholder = { Text("Ej. Esgrima, Petanca, Cerámica, Surf...") },
                         modifier = Modifier.fillMaxWidth(),
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(
@@ -6133,7 +6570,7 @@ fun SelectorDeportesConNivel(
                                 modifier = Modifier.size(16.dp)
                             )
                             Spacer(modifier = Modifier.width(4.dp))
-                            Text("AÃ±adir otra actividad personalizada")
+                            Text("Añadir otra actividad personalizada")
                         }
                     }
                 }
@@ -6186,7 +6623,7 @@ fun SelectorDeportesConNivel(
                                     .padding(horizontal = 10.dp, vertical = 4.dp)
                             ) {
                                 Text(
-                                    text = "$nivel/10 Â· $etiqueta",
+                                    text = "$nivel/10 · $etiqueta",
                                     color = textoBadge,
                                     style = MaterialTheme.typography.labelMedium,
                                     fontWeight = FontWeight.Bold
@@ -6225,7 +6662,7 @@ fun SelectorDeportesConNivel(
         OutlinedTextField(
             value = notaExtra,
             onValueChange = onNotaExtraChange,
-            label = { Text("Sobre mÃ­ / Disponibilidad (opcional)") },
+            label = { Text("Sobre mí / Disponibilidad (opcional)") },
             placeholder = { Text("Ej. Suelo salir entre semana por la tarde...") },
             modifier = Modifier.fillMaxWidth(),
             minLines = 2,
@@ -6284,7 +6721,7 @@ fun ListaDeportesPerfilCard(
                                 .padding(horizontal = 10.dp, vertical = 4.dp)
                         ) {
                             Text(
-                                text = "$nivel/10 Â· $etiqueta",
+                                text = "$nivel/10 · $etiqueta",
                                 color = textoBadge,
                                 style = MaterialTheme.typography.labelMedium,
                                 fontWeight = FontWeight.Bold
@@ -6313,7 +6750,12 @@ package com.example.deporteamatchfrontend.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-// Colores principales extraÃ­dos del logotipo DeportEA Match
+/**
+ * Paleta de colores corporativos de DeportEA Match extraída del logotipo oficial,
+ * con variantes para tema claro y oscuro.
+ *
+ * @see "RNF3 Usabilidad"
+ */
 val AzulMarinoLogo = Color(0xFF1E3A5F)
 val AzulMarinoClaro = Color(0xFFD6E4F7)
 val AzulMarinoOscuro = Color(0xFF10233C)
@@ -6378,6 +6820,13 @@ private val DarkColorScheme = darkColorScheme(
     surface = SuperficieOscura
 )
 
+/**
+ * Tema principal Material Design 3 de DeportEA Match con soporte automático
+ * para modo claro y oscuro del sistema.
+ *
+ * @see "OET4 Interfaz Gráfica Nativa"
+ * @see "RNF3 Usabilidad"
+ */
 @Composable
 fun DeportEAMatchFrontendTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
@@ -6403,7 +6852,11 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 
-// Set of Material typography styles to start with
+/**
+ * Configuración tipográfica base de Material 3 utilizada en las pantallas de la app.
+ *
+ * @see "RNF3 Usabilidad"
+ */
 val Typography = Typography(
     bodyLarge = TextStyle(
         fontFamily = FontFamily.Default,
@@ -6412,22 +6865,6 @@ val Typography = Typography(
         lineHeight = 24.sp,
         letterSpacing = 0.5.sp
     )
-    /* Other default text styles to override
-    titleLarge = TextStyle(
-        fontFamily = FontFamily.Default,
-        fontWeight = FontWeight.Normal,
-        fontSize = 22.sp,
-        lineHeight = 28.sp,
-        letterSpacing = 0.sp
-    ),
-    labelSmall = TextStyle(
-        fontFamily = FontFamily.Default,
-        fontWeight = FontWeight.Medium,
-        fontSize = 11.sp,
-        lineHeight = 16.sp,
-        letterSpacing = 0.5.sp
-    )
-    */
 )
 
 ========================================
@@ -6441,6 +6878,14 @@ import androidx.activity.compose.setContent
 import com.example.deporteamatchfrontend.navigation.NavigationWrapper
 import com.example.deporteamatchfrontend.ui.theme.DeportEAMatchFrontendTheme
 
+/**
+ * Actividad principal de la aplicación Android que carga el tema Material 3
+ * y arranca el grafo de navegación en Jetpack Compose.
+ *
+ * @see "OET4 Interfaz Gráfica Nativa"
+ * @see "RNF3 Usabilidad"
+ * @see "RNF4 Compatibilidad y Portabilidad"
+ */
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -6584,7 +7029,7 @@ dependencies {
     implementation("com.squareup.retrofit2:converter-gson:3.0.0")
     implementation("com.squareup.okhttp3:logging-interceptor:5.5.1")
 
-    //Glide(para uso de imÃ¡genes)
+    //Glide(para uso de imágenes)
     implementation("com.github.bumptech.glide:compose:1.0.0-beta10")
 
     // Iconos extendidos de Material Design

@@ -9,6 +9,13 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.LocalDateTime;
 import java.util.*;
 
+/**
+ * Servicio que articula las funciones sociales entre deportistas: consulta de perfiles
+ * públicos, gestión de solicitudes de amistad y publicación en muros privados.
+ *
+ * @see "RF12 Red Social de Deportistas y Gestión de Amistades"
+ * @see "RF13 Muro Social Privado entre Amigos"
+ */
 @Service
 @Transactional
 public class ServicioSocial {
@@ -31,6 +38,14 @@ public class ServicioSocial {
     @Autowired
     private RepositorioMensajeAmigo repositorioMensajeAmigo;
 
+    /**
+     * Construye la ficha pública de un usuario incluyendo sus estadísticas deportivas,
+     * su estado de amistad respecto al solicitante y los mensajes de su muro si son amigos (RF 12 / RF 13).
+     *
+     * @param correoActual correo del usuario que consulta el perfil
+     * @param objetivoId   identificador del perfil consultado
+     * @return mapa con toda la información pública y social del deportista
+     */
     public Map<String, Object> obtenerPerfilPublico(String correoActual, Long objetivoId) {
         Usuario actual = repositorioUsuario.findByCorreo(correoActual)
                 .orElseThrow(() -> new RuntimeException("Usuario no encontrado"));
@@ -50,7 +65,6 @@ public class ServicioSocial {
         }
 
         List<Map<String, Object>> listaVal = new ArrayList<>();
-
         for (Valoracion v : valoraciones) {
             Map<String, Object> item = new HashMap<>();
             item.put("id", v.getId());
@@ -83,7 +97,6 @@ public class ServicioSocial {
         }
 
         List<Map<String, Object>> mensajesMuro = new ArrayList<>();
-
         if ("AMIGOS".equals(estadoAmistad) || "YO".equals(estadoAmistad)) {
             for (MensajeAmigo m : repositorioMensajeAmigo.findByDestinatarioIdOrderByFechaAsc(objetivoId)) {
                 Map<String, Object> msg = new HashMap<>();
@@ -116,6 +129,13 @@ public class ServicioSocial {
         return res;
     }
 
+    /**
+     * Envía una petición de amistad o la acepta automáticamente si la otra persona ya la había enviado (RF 12).
+     *
+     * @param correoActual correo del solicitante
+     * @param receptorId   identificador del destinatario
+     * @return mensaje informativo del resultado
+     */
     public Map<String, Object> solicitarAmistad(String correoActual, Long receptorId) {
         Usuario actual = repositorioUsuario.findByCorreo(correoActual)
                 .orElseThrow(() -> new RuntimeException("Usuario no encontrado"));
@@ -147,6 +167,13 @@ public class ServicioSocial {
         return Map.of("mensaje", "Solicitud de amistad enviada");
     }
 
+    /**
+     * Acepta una solicitud de amistad recibida (RF 12).
+     *
+     * @param correoActual correo del receptor
+     * @param amistadId    identificador del registro de amistad
+     * @return confirmación de aceptación
+     */
     public Map<String, Object> aceptarAmistad(String correoActual, Long amistadId) {
         Usuario actual = repositorioUsuario.findByCorreo(correoActual)
                 .orElseThrow(() -> new RuntimeException("Usuario no encontrado"));
@@ -162,6 +189,13 @@ public class ServicioSocial {
         return Map.of("mensaje", "Solicitud de amistad aceptada");
     }
 
+    /**
+     * Cancela una solicitud pendiente o elimina una amistad existente (RF 12).
+     *
+     * @param correoActual correo de uno de los dos implicados
+     * @param amistadId    identificador de la relación
+     * @return confirmación de borrado
+     */
     public Map<String, Object> eliminarAmistad(String correoActual, Long amistadId) {
         Usuario actual = repositorioUsuario.findByCorreo(correoActual)
                 .orElseThrow(() -> new RuntimeException("Usuario no encontrado"));
@@ -177,12 +211,17 @@ public class ServicioSocial {
         return Map.of("mensaje", "Relación eliminada");
     }
 
+    /**
+     * Devuelve tanto las solicitudes recibidas pendientes como la lista de amigos confirmados (RF 12).
+     *
+     * @param correoActual correo del usuario autenticado
+     * @return mapa con ambas listas
+     */
     public Map<String, Object> listarAmigosYSolicitudes(String correoActual) {
         Usuario actual = repositorioUsuario.findByCorreo(correoActual)
                 .orElseThrow(() -> new RuntimeException("Usuario no encontrado"));
 
         List<Map<String, Object>> solicitudes = new ArrayList<>();
-
         for (Amistad a : repositorioAmistad.findByReceptorIdAndEstado(actual.getId(), "PENDIENTE")) {
             Map<String, Object> s = new HashMap<>();
             s.put("amistadId", a.getId());
@@ -193,7 +232,6 @@ public class ServicioSocial {
         }
 
         List<Map<String, Object>> amigos = new ArrayList<>();
-
         for (Amistad a : repositorioAmistad.buscarAmigosAceptados(actual.getId())) {
             Usuario otro = a.getSolicitante().getId().equals(actual.getId()) ? a.getReceptor() : a.getSolicitante();
             Map<String, Object> f = new HashMap<>();
@@ -211,6 +249,14 @@ public class ServicioSocial {
         );
     }
 
+    /**
+     * Publica un comentario en el muro personal de un amigo o en el propio muro (RF 13).
+     *
+     * @param correoActual   correo del autor del mensaje
+     * @param destinatarioId identificador del dueño del muro
+     * @param texto          contenido del mensaje
+     * @return confirmación de publicación
+     */
     public Map<String, Object> publicarEnMuro(String correoActual, Long destinatarioId, String texto) {
         if (texto == null || texto.trim().isEmpty()) {
             throw new RuntimeException("El mensaje no puede estar vacío");

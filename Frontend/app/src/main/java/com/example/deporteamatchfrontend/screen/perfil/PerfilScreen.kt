@@ -34,11 +34,19 @@ import com.example.deporteamatchfrontend.repository.ApiRepository
 import com.example.deporteamatchfrontend.ui.components.*
 import kotlinx.coroutines.launch
 
+/**
+ * Pantalla del perfil personal del usuario: avatar, métricas de actividad,
+ * bandejas desplegables de avisos, amigos/solicitudes y valoraciones recibidas,
+ * edición de deportes/nivel y eliminación definitiva de la cuenta.
+ */
 @OptIn(ExperimentalGlideComposeApi::class)
 @Composable
 fun PerfilScreen(
     perfilViewModel: PerfilViewModel,
     abrirEnAmigos: Boolean = false,
+    notificacionesLeidas: Set<String> = emptySet(),
+    onMarcarNotificacionLeida: ((String) -> Unit)? = null,
+    onMarcarTodasLeidas: (() -> Unit)? = null,
     onPulsarNotificacion: ((String) -> Unit)? = null,
     onVerPerfilUsuario: ((Long) -> Unit)? = null,
     navigateToLogin: () -> Unit
@@ -115,6 +123,9 @@ fun PerfilScreen(
             DeportEATopBar(
                 titulo = "Mi Perfil",
                 notificaciones = avisos,
+                notificacionesLeidas = notificacionesLeidas,
+                onMarcarNotificacionLeida = onMarcarNotificacionLeida,
+                onMarcarTodasLeidas = onMarcarTodasLeidas,
                 onPulsarNotificacion = { aviso ->
                     if (aviso.startsWith("🤝")) {
                         amigosExpandidos = true
@@ -273,6 +284,7 @@ fun PerfilScreen(
                                         modifier = Modifier
                                             .fillMaxWidth()
                                             .clickable {
+                                                onMarcarNotificacionLeida?.invoke(aviso)
                                                 if (aviso.startsWith("🤝")) {
                                                     amigosExpandidos = true
                                                 }
@@ -302,14 +314,14 @@ fun PerfilScreen(
             // Desplegable de Amigos y Solicitudes
             Spacer(modifier = Modifier.height(10.dp))
             OutlinedCard(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable { amigosExpandidos = !amigosExpandidos },
+                modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(12.dp)
             ) {
                 Column(modifier = Modifier.padding(12.dp)) {
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { amigosExpandidos = !amigosExpandidos },
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -459,14 +471,14 @@ fun PerfilScreen(
             // Desplegable de valoraciones recibidas
             Spacer(modifier = Modifier.height(10.dp))
             OutlinedCard(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable { valoracionesExpandidas = !valoracionesExpandidas },
+                modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(12.dp)
             ) {
                 Column(modifier = Modifier.padding(12.dp)) {
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { valoracionesExpandidas = !valoracionesExpandidas },
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -640,7 +652,7 @@ fun PerfilScreen(
             onDismissRequest = { confirmarEliminarCuenta = false },
             title = { Text("Eliminar cuenta permanentemente") },
             text = {
-                Text("¿Estás seguro? Se cancelarán tus eventos y reservas futuras, se eliminarán tus amistades y tus datos personales quedarán anonimizados conservando el historial finalizado de forma irreversible.")
+                Text("¿Estás seguro? Esta acción es irreversible y eliminará permanentemente tu perfil, tus eventos creados, tus reservas, tus amistades y tus comentarios y valoraciones asociadas.")
             },
             confirmButton = {
                 Button(

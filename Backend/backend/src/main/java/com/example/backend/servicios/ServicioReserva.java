@@ -15,6 +15,16 @@ import java.time.ZoneId;
 import java.util.List;
 import java.util.Optional;
 
+/**
+ * Servicio que gestiona el ciclo completo de reservas: solicitud de plaza,
+ * aprobación o rechazo por parte del organizador y cancelación con margen horario.
+ *
+ * @see "RF5 Gestión de Reservas"
+ * @see "RN1 Control de Aforo"
+ * @see "RN2 Colisión Horaria"
+ * @see "RN4 Límite de Cancelación"
+ * @see "RN9 Admisión por el Organizador"
+ */
 @Service
 public class ServicioReserva {
 
@@ -33,25 +43,7 @@ public class ServicioReserva {
         return LocalDateTime.now(ZONA_HORARIA);
     }
 
-    // --- 1. MÉTODOS CRUD BÁSICOS ---
-
-    public List<Reserva> listarReservas() {
-        return repositorioReserva.findAll();
-    }
-
-    public Optional<Reserva> buscarPorId(Long id) {
-        return repositorioReserva.findById(id);
-    }
-
-    public Reserva guardarReserva(Reserva reserva) {
-        return repositorioReserva.save(reserva);
-    }
-
-    public void eliminarReserva(Long id) {
-        repositorioReserva.deleteById(id);
-    }
-
-    // --- 2. BÚSQUEDAS AVANZADAS ---
+    // --- 1. BÚSQUEDAS ---
 
     public List<Reserva> buscarPorUsuario(Long usuarioId) {
         return repositorioReserva.findByUsuarioId(usuarioId);
@@ -69,8 +61,16 @@ public class ServicioReserva {
         return repositorioReserva.findByEstado(estado);
     }
 
-    // --- 3. SOLICITUD DE INSCRIPCIÓN, APROBACIÓN POR ORGANIZADOR Y CANCELACIÓN ---
+    // --- 2. SOLICITUD, APROBACIÓN Y CANCELACIÓN ---
 
+    /**
+     * Registra una solicitud de inscripción en estado {@code PENDIENTE} sin descontar
+     * aún vacantes del evento, comprobando previamente estado de cuenta, aforo y solapamientos.
+     *
+     * @param eventoId      identificador del evento solicitado
+     * @param correoUsuario correo del deportista autenticado
+     * @return reserva guardada en estado PENDIENTE
+     */
     @Transactional
     public Reserva inscribirseAEvento(Long eventoId, String correoUsuario) {
         Usuario usuario = repositorioUsuario.findByCorreo(correoUsuario)
@@ -90,19 +90,19 @@ public class ServicioReserva {
 
         LocalDateTime ahora = ahoraMadrid();
 
-        // RN 5: Comprobar que el evento está activo y no ha empezado en hora española
+        // RN 5: El evento debe seguir activo y no haber comenzado todavía
         if (!"ACTIVO".equalsIgnoreCase(evento.getEstado()) ||
                 evento.getFechaEvento() == null ||
                 !evento.getFechaEvento().isAfter(ahora)) {
             throw new RuntimeException("Este evento ya ha comenzado, ha finalizado o no está disponible");
         }
 
-        // RN 1: Comprobar que quedan plazas libres antes de admitir solicitud
+        // RN 1: Deben quedar plazas libres antes de admitir solicitudes
         if (evento.getVacantes() == null || evento.getVacantes() <= 0) {
             throw new RuntimeException("No quedan plazas disponibles en este evento");
         }
 
-        // Evitar solicitud o inscripción duplicada en el mismo evento
+        // Evitar duplicados si ya está aceptado o esperando respuesta
         Optional<Reserva> reservaPrevia = repositorioReserva.findByUsuarioIdAndEventoId(usuario.getId(), eventoId);
         if (reservaPrevia.isPresent()) {
             String estadoActual = reservaPrevia.get().getEstado();
@@ -114,7 +114,7 @@ public class ServicioReserva {
             }
         }
 
-        // RN 2: Comprobar colisión horaria con otras reservas activas o pendientes del usuario
+        // RN 2: Comprobar cruce horario con otras reservas activas o pendientes
         LocalDateTime inicioNuevo = evento.getFechaEvento();
         LocalDateTime finNuevo = inicioNuevo.plusMinutes(evento.getDuracion() != null ? evento.getDuracion() : 60);
 
@@ -127,14 +127,13 @@ public class ServicioReserva {
                 int duracionExistente = r.getEvento().getDuracion() != null ? r.getEvento().getDuracion() : 60;
                 LocalDateTime finExistente = inicioExistente.plusMinutes(duracionExistente);
 
-                boolean haySolapamiento = inicioNuevo.isBefore(finExistente) && finNuevo.isAfter(inicioExistente);
-                if (haySolapamiento) {
+                if (inicioNuevo.isBefore(finExistente) && finNuevo.isAfter(inicioExistente)) {
                     throw new RuntimeException("Colisión horaria: ya tienes otro evento reservado o solicitado en esa franja horaria");
                 }
             }
         }
 
-        // También comprobar colisión horaria con eventos que el propio usuario organiza
+        // Comprobar también cruce horario con eventos que el propio usuario organiza
         List<Evento> misOrganizados = repositorioEvento.findByOrganizadorId(usuario.getId());
         for (Evento orgEv : misOrganizados) {
             if ("ACTIVO".equalsIgnoreCase(orgEv.getEstado()) && orgEv.getFechaEvento() != null) {
@@ -156,6 +155,13 @@ public class ServicioReserva {
         return repositorioReserva.save(reserva);
     }
 
+    /**
+     * Aprueba una solicitud pendiente y descuenta atómicamente una plaza del evento (RN 1 / RN 9).
+     *
+     * @param reservaId         identificador de la solicitud
+     * @param correoOrganizador correo del organizador autenticado
+     * @return reserva actualizada en estado ACTIVA
+     */
     @Transactional
     public Reserva aceptarSolicitud(Long reservaId, String correoOrganizador) {
         Reserva reserva = repositorioReserva.findById(reservaId)
@@ -188,6 +194,13 @@ public class ServicioReserva {
         return repositorioReserva.save(reserva);
     }
 
+    /**
+     * Rechaza una solicitud pendiente sin alterar las plazas libres del evento (RN 9).
+     *
+     * @param reservaId         identificador de la solicitud
+     * @param correoOrganizador correo del organizador autenticado
+     * @return reserva marcada como RECHAZADA
+     */
     @Transactional
     public Reserva rechazarSolicitud(Long reservaId, String correoOrganizador) {
         Reserva reserva = repositorioReserva.findById(reservaId)
@@ -207,6 +220,14 @@ public class ServicioReserva {
         return repositorioReserva.save(reserva);
     }
 
+    /**
+     * Cancela una inscripción activa o retira una solicitud pendiente.
+     * Si la plaza ya estaba confirmada ({@code ACTIVA}), exige al menos 2 horas de antelación (RN 4).
+     *
+     * @param eventoId      identificador del evento
+     * @param correoUsuario correo del participante autenticado
+     * @return reserva actualizada en estado CANCELADA
+     */
     @Transactional
     public Reserva cancelarInscripcion(Long eventoId, String correoUsuario) {
         Usuario usuario = repositorioUsuario.findByCorreo(correoUsuario)

@@ -3,6 +3,13 @@ package com.example.deporteamatchfrontend.navigation
 import androidx.navigation3.runtime.NavKey
 import kotlinx.serialization.Serializable
 
+/**
+ * Definición tipada de todas las pantallas y rutas de navegación de la aplicación
+ * usando Navigation 3 y serialización Kotlinx.
+ *
+ * @see "OET4 Interfaz Gráfica Nativa"
+ * @see "RNF3 Usabilidad"
+ */
 @Serializable
 sealed interface Routes : NavKey {
     @Serializable

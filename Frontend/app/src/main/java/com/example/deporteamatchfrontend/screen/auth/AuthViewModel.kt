@@ -11,6 +11,11 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import org.json.JSONObject
 
+/**
+ * ViewModel encargado de gestionar el ciclo completo de autenticación:
+ * inicio de sesión, registro con verificación por código de 6 dígitos,
+ * recuperación de contraseña y cierre de sesión.
+ */
 class AuthViewModel(application: Application) : AndroidViewModel(application) {
 
     private val repository = ApiRepository(application)
@@ -99,12 +104,9 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
                 )
                 if (respuesta.isSuccessful && respuesta.body() != null) {
                     val body = respuesta.body()!!
-                    _correoPendienteVerificacion.value = body.correo ?: correo.trim()
-                    _mensajeInfo.value = if (!body.codigoAviso.isNullOrBlank()) {
-                        "Código de verificación (modo local): ${body.codigoAviso}"
-                    } else {
-                        "Te hemos enviado un código de 6 dígitos a ${body.correo ?: correo.trim()}"
-                    }
+                    val destino = body.correo ?: correo.trim()
+                    _correoPendienteVerificacion.value = destino
+                    _mensajeInfo.value = "Te hemos enviado un código de 6 dígitos a $destino"
                 } else {
                     _mensajeError.value = extraerError(respuesta.errorBody()?.string(), "No se pudo completar el registro")
                 }
@@ -157,14 +159,13 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
             try {
                 val res = repository.reenviarCodigo(correo)
                 if (res.isSuccessful) {
-                    val aviso = res.body()?.codigoAviso
-                    _mensajeInfo.value = if (!aviso.isNullOrBlank()) {
-                        "Nuevo código (modo local): $aviso"
-                    } else {
-                        "Hemos reenviado un nuevo código a $correo"
-                    }
+                    _mensajeInfo.value = "Hemos reenviado un nuevo código a $correo"
+                } else {
+                    _mensajeError.value = extraerError(res.errorBody()?.string(), "No se pudo reenviar el código")
                 }
-            } catch (_: Exception) { } finally {
+            } catch (e: Exception) {
+                _mensajeError.value = "Error de red: ${e.localizedMessage}"
+            } finally {
                 _cargando.value = false
             }
         }

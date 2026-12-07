@@ -15,6 +15,13 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 
+/**
+ * Servicio que controla el tablón de mensajes de cada evento, restringiendo
+ * la escritura únicamente al organizador y a los participantes con reserva activa.
+ *
+ * @see "RF7 Comunicación Interna"
+ * @see "CU06 Publicar Comentario"
+ */
 @Service
 public class ServicioComentario {
 
@@ -30,26 +37,6 @@ public class ServicioComentario {
     @Autowired
     private RepositorioReserva repositorioReserva;
 
-    // --- 1. MÉTODOS CRUD BÁSICOS ---
-
-    public List<Comentario> listarComentarios() {
-        return repositorioComentario.findAll();
-    }
-
-    public Optional<Comentario> buscarPorId(Long id) {
-        return repositorioComentario.findById(id);
-    }
-
-    public Comentario guardarComentario(Comentario comentario) {
-        return repositorioComentario.save(comentario);
-    }
-
-    public void eliminarComentario(Long id) {
-        repositorioComentario.deleteById(id);
-    }
-
-    // --- 2. BÚSQUEDAS AVANZADAS ---
-
     public List<Comentario> buscarPorEventoOrdenados(Long eventoId) {
         return repositorioComentario.findByEventoIdOrderByFechaPublicacionAsc(eventoId);
     }
@@ -58,10 +45,16 @@ public class ServicioComentario {
         return repositorioComentario.findByUsuarioId(usuarioId);
     }
 
-    // --- 3. PUBLICACIÓN VALIDADA EN TABLÓN DEL EVENTO (RF 7 / CU 06) ---
-
+    /**
+     * Publica un comentario en el tablón de un evento previa comprobación de que el mensaje
+     * no esté vacío y el autor sea organizador o participante aceptado (CU 06).
+     *
+     * @param eventoId      identificador del evento
+     * @param correoUsuario correo del usuario autenticado
+     * @param texto         contenido del comentario
+     * @return comentario guardado en base de datos
+     */
     public Comentario publicarComentarioAutenticado(Long eventoId, String correoUsuario, String texto) {
-        // CU 06 (Alternativa): Impedir mensajes vacíos
         if (texto == null || texto.trim().isEmpty()) {
             throw new RuntimeException("El comentario no puede estar vacío");
         }
@@ -72,7 +65,6 @@ public class ServicioComentario {
         Evento evento = repositorioEvento.findById(eventoId)
                 .orElseThrow(() -> new RuntimeException("Evento no encontrado"));
 
-        // CU 06 (Precondición): Debe ser el organizador o tener una reserva activa en el evento
         boolean esOrganizador = evento.getOrganizador().getId().equals(usuario.getId());
         Optional<Reserva> reserva = repositorioReserva.findByUsuarioIdAndEventoId(usuario.getId(), eventoId);
         boolean estaInscrito = reserva.isPresent() && "ACTIVA".equalsIgnoreCase(reserva.get().getEstado());

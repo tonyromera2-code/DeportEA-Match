@@ -6,12 +6,16 @@ import org.springframework.stereotype.Repository;
 
 import java.util.List;
 
+/**
+ * Repositorio JPA para los mensajes del tablón de cada evento.
+ *
+ * @see "RF7 Comunicación Interna"
+ * @see "CU06 Publicar Comentario"
+ */
 @Repository
 public interface RepositorioComentario extends JpaRepository<Comentario, Long> {
 
-    // Buscar todos los comentarios de un evento ordenados cronológicamente (del más antiguo al más nuevo)
     List<Comentario> findByEventoIdOrderByFechaPublicacionAsc(Long eventoId);
 
-    // Buscar todos los comentarios escritos por un usuario en concreto
     List<Comentario> findByUsuarioId(Long usuarioId);
 }

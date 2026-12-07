@@ -18,6 +18,10 @@ private data class DestinoBottomBar(
     val iconoInactivo: ImageVector
 )
 
+/**
+ * Barra de navegación inferior de tres secciones principales:
+ * Explorar (0), Mis Eventos (1) y Perfil (2).
+ */
 @Composable
 fun DeportEABottomBar(
     seccionActual: Int,

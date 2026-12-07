@@ -19,6 +19,16 @@ import com.example.deporteamatchfrontend.screen.social.PerfilPublicoScreen
 import com.example.deporteamatchfrontend.ui.components.DeportEABottomBar
 import kotlinx.coroutines.delay
 
+/**
+ * Contenedor principal de navegación de DeportEA Match.
+ * Separa el flujo público (Login y Registro) del flujo autenticado con barra inferior,
+ * refresco periódico de notificaciones y navegación directa al pulsar un aviso.
+ *
+ * @see "OET4 Interfaz Gráfica Nativa"
+ * @see "RF1 Registro y autenticación"
+ * @see "RF10 Notificaciones"
+ * @see "RNF3 Usabilidad"
+ */
 @Composable
 fun NavigationWrapper() {
     val authViewModel: AuthViewModel = viewModel()
@@ -61,6 +71,7 @@ fun NavigationWrapper() {
             }
         )
     } else {
+        // Carga inicial y sondeo periódico cada 10s para mantener las notificaciones al día (RF 10)
         LaunchedEffect(Unit) {
             perfilViewModel.cargarDatosPerfil()
             eventosViewModel.cargarEventosFiltrados()
@@ -73,6 +84,7 @@ fun NavigationWrapper() {
 
         val estadisticas by perfilViewModel.estadisticas.collectAsState()
         val notificaciones = estadisticas.notificaciones.orEmpty().filterNotNull()
+        val notificacionesLeidas by perfilViewModel.notificacionesLeidas.collectAsState()
         val eventoSeleccionado by eventosViewModel.eventoSeleccionado.collectAsState()
 
         val rutaActual = backStack.lastOrNull() ?: Routes.Explorar
@@ -87,7 +99,9 @@ fun NavigationWrapper() {
             authViewModel.cerrarSesion()
         }
 
+        // Redirige al usuario a la pantalla y sección concreta cuando pulsa una notificación (RF 10)
         val navegarDesdeNotificacion: (String) -> Unit = { aviso ->
+            perfilViewModel.marcarNotificacionComoLeida(aviso)
             if (aviso.startsWith("🤝")) {
                 backStack.clear()
                 backStack.add(Routes.Perfil(abrirEnAmigos = true))
@@ -101,10 +115,10 @@ fun NavigationWrapper() {
                     .removePrefix("✅ ")
                     .removePrefix("❌ ")
                     .trim()
-                val tituloEvento = when {
-                    limpio.contains(" (") -> limpio.substringBefore(" (").trim()
-                    limpio.contains(": ") -> limpio.substringBefore(": ").trim()
-                    else -> limpio
+                val tituloEvento = if (esComentario) {
+                    limpio.substringBefore("): ").substringBeforeLast(" (").trim()
+                } else {
+                    limpio.substringBefore(": ").trim()
                 }
 
                 val eventoDestino: Evento? =
@@ -173,6 +187,13 @@ fun NavigationWrapper() {
                                 ExplorarEventosScreen(
                                     eventosViewModel = eventosViewModel,
                                     notificaciones = notificaciones,
+                                    notificacionesLeidas = notificacionesLeidas,
+                                    onMarcarNotificacionLeida = { aviso ->
+                                        perfilViewModel.marcarNotificacionComoLeida(aviso)
+                                    },
+                                    onMarcarTodasLeidas = {
+                                        perfilViewModel.marcarTodasComoLeidas()
+                                    },
                                     onPulsarNotificacion = navegarDesdeNotificacion,
                                     onCerrarSesion = cerrarSesionGlobal,
                                     onAbrirDetalle = { evento ->
@@ -186,6 +207,13 @@ fun NavigationWrapper() {
                                 MisActividadesScreen(
                                     eventosViewModel = eventosViewModel,
                                     notificaciones = notificaciones,
+                                    notificacionesLeidas = notificacionesLeidas,
+                                    onMarcarNotificacionLeida = { aviso ->
+                                        perfilViewModel.marcarNotificacionComoLeida(aviso)
+                                    },
+                                    onMarcarTodasLeidas = {
+                                        perfilViewModel.marcarTodasComoLeidas()
+                                    },
                                     onPulsarNotificacion = navegarDesdeNotificacion,
                                     onCerrarSesion = cerrarSesionGlobal,
                                     onAbrirDetalle = { evento ->
@@ -199,6 +227,13 @@ fun NavigationWrapper() {
                                 PerfilScreen(
                                     perfilViewModel = perfilViewModel,
                                     abrirEnAmigos = ruta.abrirEnAmigos,
+                                    notificacionesLeidas = notificacionesLeidas,
+                                    onMarcarNotificacionLeida = { aviso ->
+                                        perfilViewModel.marcarNotificacionComoLeida(aviso)
+                                    },
+                                    onMarcarTodasLeidas = {
+                                        perfilViewModel.marcarTodasComoLeidas()
+                                    },
                                     onPulsarNotificacion = navegarDesdeNotificacion,
                                     onVerPerfilUsuario = { uid ->
                                         backStack.add(Routes.PerfilPublico(uid))
@@ -211,6 +246,14 @@ fun NavigationWrapper() {
                                     eventosViewModel = eventosViewModel,
                                     eventoEditar = null,
                                     notificaciones = notificaciones,
+                                    notificacionesLeidas = notificacionesLeidas,
+                                    onMarcarNotificacionLeida = { aviso ->
+                                        perfilViewModel.marcarNotificacionComoLeida(aviso)
+                                    },
+                                    onMarcarTodasLeidas = {
+                                        perfilViewModel.marcarTodasComoLeidas()
+                                    },
+                                    onPulsarNotificacion = navegarDesdeNotificacion,
                                     onVolver = {
                                         if (backStack.size > 1) backStack.removeAt(backStack.lastIndex)
                                     }
@@ -221,6 +264,14 @@ fun NavigationWrapper() {
                                     eventosViewModel = eventosViewModel,
                                     eventoEditar = eventoSeleccionado,
                                     notificaciones = notificaciones,
+                                    notificacionesLeidas = notificacionesLeidas,
+                                    onMarcarNotificacionLeida = { aviso ->
+                                        perfilViewModel.marcarNotificacionComoLeida(aviso)
+                                    },
+                                    onMarcarTodasLeidas = {
+                                        perfilViewModel.marcarTodasComoLeidas()
+                                    },
+                                    onPulsarNotificacion = navegarDesdeNotificacion,
                                     onVolver = {
                                         if (backStack.size > 1) backStack.removeAt(backStack.lastIndex)
                                     }
@@ -230,6 +281,13 @@ fun NavigationWrapper() {
                                 DetalleEventoScreen(
                                     eventosViewModel = eventosViewModel,
                                     notificaciones = notificaciones,
+                                    notificacionesLeidas = notificacionesLeidas,
+                                    onMarcarNotificacionLeida = { aviso ->
+                                        perfilViewModel.marcarNotificacionComoLeida(aviso)
+                                    },
+                                    onMarcarTodasLeidas = {
+                                        perfilViewModel.marcarTodasComoLeidas()
+                                    },
                                     irAComentarios = ruta.abrirEnComentarios,
                                     onPulsarNotificacion = navegarDesdeNotificacion,
                                     onVerPerfilUsuario = { uid ->
@@ -247,6 +305,13 @@ fun NavigationWrapper() {
                                 PerfilPublicoScreen(
                                     usuarioId = ruta.usuarioId,
                                     notificaciones = notificaciones,
+                                    notificacionesLeidas = notificacionesLeidas,
+                                    onMarcarNotificacionLeida = { aviso ->
+                                        perfilViewModel.marcarNotificacionComoLeida(aviso)
+                                    },
+                                    onMarcarTodasLeidas = {
+                                        perfilViewModel.marcarTodasComoLeidas()
+                                    },
                                     onPulsarNotificacion = navegarDesdeNotificacion,
                                     onVolver = {
                                         if (backStack.size > 1) backStack.removeAt(backStack.lastIndex)

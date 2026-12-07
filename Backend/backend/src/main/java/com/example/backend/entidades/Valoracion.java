@@ -4,6 +4,16 @@ import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import jakarta.persistence.*;
 import java.time.LocalDateTime;
 
+/**
+ * Entidad JPA que registra la puntuación (1 a 5 estrellas) y posibles denuncias
+ * emitidas entre participantes tras finalizar un evento.
+ * La clave única compuesta (id_evaluador, id_evaluado, id_evento) evita valoraciones repetidas.
+ *
+ * @see "OET2 Persistencia Relacional"
+ * @see "RF8 Sistema de Valoración"
+ * @see "RF11 Sistema de Denuncias y Moderación"
+ * @see "RN6 Valoraciones a Posteriori"
+ */
 @Entity
 @Table(
         name = "valoraciones",
@@ -16,11 +26,11 @@ public class Valoracion {
     private Long id;
 
     @Column(nullable = false)
-    private Integer puntuacion; // De 1 a 5 estrellas
+    private Integer puntuacion; // Escala de 1 a 5 estrellas
 
     @Lob
     @Column(columnDefinition = "TEXT")
-    private String nota; // Reseña o motivo de denuncia
+    private String nota; // Reseña del compromiso o motivo de la denuncia
 
     @Column(name = "fecha_valoracion", nullable = false)
     private LocalDateTime fechaValoracion = LocalDateTime.now();
@@ -28,29 +38,36 @@ public class Valoracion {
     @Column(name = "es_denuncia")
     private Boolean esDenuncia = false;
 
-    // Usuario que emite la valoración
-    @ManyToOne(fetch = FetchType.LAZY)
+    @ManyToOne(fetch = FetchType.EAGER)
     @JoinColumn(name = "id_evaluador", nullable = false)
     @JsonIgnoreProperties({"hibernateLazyInitializer", "handler"})
     private Usuario evaluador;
 
-    // Usuario que recibe la valoración
-    @ManyToOne(fetch = FetchType.LAZY)
+    @ManyToOne(fetch = FetchType.EAGER)
     @JoinColumn(name = "id_evaluado", nullable = false)
     @JsonIgnoreProperties({"hibernateLazyInitializer", "handler"})
     private Usuario evaluado;
 
-    // Evento en el cual se realiza la valoración
-    @ManyToOne(fetch = FetchType.LAZY)
+    @ManyToOne(fetch = FetchType.EAGER)
     @JoinColumn(name = "id_evento", nullable = false)
     @JsonIgnoreProperties({"hibernateLazyInitializer", "handler"})
     private Evento evento;
 
-    // Constructor vacío obligatorio por JPA
+    /**
+     * Constructor vacío obligatorio para JPA.
+     */
     public Valoracion() {
     }
 
-    // Constructor principal
+    /**
+     * Crea una valoración post-evento entre dos asistentes.
+     *
+     * @param puntuacion estrellas asignadas (1 a 5)
+     * @param nota       comentario opcional sobre el desempeño o asistencia
+     * @param evaluador  usuario que emite la valoración
+     * @param evaluado   usuario que recibe la valoración
+     * @param evento     evento ya concluido en el que coincidieron
+     */
     public Valoracion(Integer puntuacion, String nota, Usuario evaluador, Usuario evaluado, Evento evento) {
         this.puntuacion = puntuacion;
         this.nota = nota;
@@ -60,7 +77,6 @@ public class Valoracion {
         this.fechaValoracion = LocalDateTime.now();
     }
 
-    // Getters y Setters
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }
 

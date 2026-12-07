@@ -15,6 +15,17 @@ import java.time.ZoneId;
 import java.util.List;
 import java.util.Optional;
 
+/**
+ * Servicio que implementa la lógica de negocio para la creación, filtrado,
+ * modificación, cancelación y cierre automático de eventos socio-deportivos.
+ *
+ * @see "RF3 Creación de Eventos"
+ * @see "RF4 Búsqueda y Matchmaking"
+ * @see "RN2 Colisión Horaria"
+ * @see "RN3 Privilegios de Modificación"
+ * @see "RN5 Filtro temporal"
+ * @see "RNF8 Consistencia Horaria"
+ */
 @Service
 public class ServicioEvento {
 
@@ -29,11 +40,16 @@ public class ServicioEvento {
     @Autowired
     private RepositorioReserva repositorioReserva;
 
+    /**
+     * Obtiene la fecha y hora actual en la zona horaria oficial de España.
+     *
+     * @return {@link LocalDateTime} en Europe/Madrid
+     */
     public static LocalDateTime ahoraMadrid() {
         return LocalDateTime.now(ZONA_HORARIA);
     }
 
-    // --- 1. MÉTODOS CRUD BÁSICOS ---
+    // --- 1. CONSULTAS Y MANTENIMIENTO DE ESTADOS ---
 
     @Transactional
     public List<Evento> listarEventos() {
@@ -48,16 +64,6 @@ public class ServicioEvento {
         opt.ifPresent(ev -> actualizarEstadosFinalizados(List.of(ev)));
         return opt;
     }
-
-    public Evento guardarEvento(Evento evento) {
-        return repositorioEvento.save(evento);
-    }
-
-    public void eliminarEvento(Long id) {
-        repositorioEvento.deleteById(id);
-    }
-
-    // --- 2. BÚSQUEDAS AVANZADAS ---
 
     public List<Evento> buscarPorEstado(String estado) {
         return repositorioEvento.findByEstado(estado);
@@ -86,8 +92,17 @@ public class ServicioEvento {
         return repositorioEvento.findByFechaEventoAfter(fechaActual);
     }
 
-    // --- 3. LÓGICA DE NEGOCIO Y ENDPOINTS AUTENTICADOS ---
+    // --- 2. LÓGICA DE NEGOCIO Y OPERACIONES AUTENTICADAS ---
 
+    /**
+     * Filtra eventos activos futuros aplicando los criterios seleccionados por el usuario (RF 4 / RN 5).
+     *
+     * @param actividad     filtro opcional por nombre de actividad
+     * @param ubicacion     filtro opcional por localidad o zona
+     * @param nivel         filtro opcional por nivel exigido
+     * @param soloConPlazas si es {@code true}, descarta eventos con 0 vacantes
+     * @return lista de eventos disponibles ordenados cronológicamente
+     */
     @Transactional
     public List<Evento> filtrarEventosDisponibles(String actividad, String ubicacion, String nivel, boolean soloConPlazas) {
         LocalDateTime ahora = ahoraMadrid();
@@ -104,6 +119,14 @@ public class ServicioEvento {
                 .toList();
     }
 
+    /**
+     * Publica un nuevo evento validando que la cuenta esté activa, la fecha sea futura,
+     * exista al menos 1 plaza y no se solape con otras actividades del organizador (RF 3 / RN 2).
+     *
+     * @param correoOrganizador correo extraído del token JWT
+     * @param evento            datos del nuevo evento
+     * @return evento persistido en base de datos
+     */
     @Transactional
     public Evento crearEventoAutenticado(String correoOrganizador, Evento evento) {
         Usuario organizador = repositorioUsuario.findByCorreo(correoOrganizador)
@@ -117,6 +140,7 @@ public class ServicioEvento {
         if (evento.getFechaEvento() == null || !evento.getFechaEvento().isAfter(ahora)) {
             throw new RuntimeException("La fecha y hora del evento deben ser posteriores al momento actual");
         }
+        // Al crear un evento nuevo sí exigimos al menos 1 plaza libre
         if (evento.getVacantes() == null || evento.getVacantes() <= 0) {
             throw new RuntimeException("El evento debe tener al menos 1 plaza disponible");
         }
@@ -131,6 +155,16 @@ public class ServicioEvento {
         return repositorioEvento.save(evento);
     }
 
+    /**
+     * Permite al organizador editar un evento activo antes de su inicio (RN 3).
+     * Admite {@code vacantes == 0} para poder modificar hora, título o ubicación cuando
+     * el evento ya ha completado su aforo, bloqueando únicamente valores negativos.
+     *
+     * @param eventoId          identificador del evento a editar
+     * @param correoUsuario     correo del usuario autenticado
+     * @param datosActualizados nuevos valores enviados desde la app
+     * @return evento actualizado con aviso de modificación registrado
+     */
     @Transactional
     public Evento modificarEventoAutenticado(Long eventoId, String correoUsuario, Evento datosActualizados) {
         Evento evento = repositorioEvento.findById(eventoId)
@@ -156,6 +190,11 @@ public class ServicioEvento {
             throw new RuntimeException("La nueva fecha y hora deben ser posteriores al momento actual");
         }
 
+        // Permitimos 0 plazas libres al editar un evento que ya se llenó, pero nunca valores negativos
+        if (datosActualizados.getVacantes() != null && datosActualizados.getVacantes() < 0) {
+            throw new RuntimeException("El número de plazas libres no puede ser negativo");
+        }
+
         validarSinColisionHoraria(evento.getOrganizador().getId(), eventoId, nuevaFecha, nuevaDuracion);
 
         if (datosActualizados.getTitulo() != null) evento.setTitulo(datosActualizados.getTitulo());
@@ -170,6 +209,13 @@ public class ServicioEvento {
         return repositorioEvento.save(evento);
     }
 
+    /**
+     * Cancela un evento activo y marca todas sus reservas activas o pendientes como canceladas (RN 3 / RN 4).
+     *
+     * @param eventoId      identificador del evento
+     * @param correoUsuario correo del organizador autenticado
+     * @return evento actualizado en estado CANCELADO
+     */
     @Transactional
     public Evento cancelarEventoAutenticado(Long eventoId, String correoUsuario) {
         Evento evento = repositorioEvento.findById(eventoId)

@@ -10,8 +10,16 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 
+/**
+ * Controlador REST para consultar puntuaciones y emitir valoraciones o denuncias
+ * tras la conclusión de un evento, verificando identidad y participación real.
+ *
+ * @see "RF8 Sistema de Valoración"
+ * @see "RF11 Sistema de Denuncias y Moderación"
+ * @see "RN11 Validación de Participación Real en Valoraciones"
+ * @see "RNF2 Seguridad y Privacidad"
+ */
 @RestController
 @RequestMapping("/api/valoraciones")
 public class ControladorValoracion {
@@ -19,28 +27,8 @@ public class ControladorValoracion {
     @Autowired
     private ServicioValoracion servicioValoracion;
 
-    // --- CRUD BÁSICO ---
-    @GetMapping
-    public List<Valoracion> listarValoraciones() {
-        return servicioValoracion.listarValoraciones();
-    }
+    // --- 1. CONSULTAS ---
 
-    @GetMapping("/{id}")
-    public Optional<Valoracion> buscarPorId(@PathVariable Long id) {
-        return servicioValoracion.buscarPorId(id);
-    }
-
-    @PostMapping
-    public Valoracion guardarValoracion(@RequestBody Valoracion valoracion) {
-        return servicioValoracion.guardarValoracion(valoracion);
-    }
-
-    @DeleteMapping("/{id}")
-    public void eliminarValoracion(@PathVariable Long id) {
-        servicioValoracion.eliminarValoracion(id);
-    }
-
-    // --- BÚSQUEDAS AVANZADAS ---
     @GetMapping("/evaluado/{evaluadoId}")
     public List<Valoracion> buscarPorEvaluado(@PathVariable Long evaluadoId) {
         return servicioValoracion.buscarPorEvaluado(evaluadoId);
@@ -61,7 +49,7 @@ public class ControladorValoracion {
         return servicioValoracion.buscarPorPuntuacion(puntuacion);
     }
 
-    // --- ENDPOINT AUTENTICADO VALORACIÓN Y DENUNCIA (RF 8, RF 11, RN 6, RN 8, CU 07) ---
+    // --- 2. EMISIÓN AUTENTICADA DE VALORACIÓN O DENUNCIA (RF 8, RF 11, RN 6, RN 8, RN 11, CU 07) ---
 
     @PostMapping("/emitir")
     public ResponseEntity<?> emitirValoracion(Authentication auth, @RequestBody Map<String, Object> datos) {

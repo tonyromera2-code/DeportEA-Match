@@ -7,27 +7,38 @@ import org.springframework.stereotype.Repository;
 import java.util.List;
 import java.util.Optional;
 
+/**
+ * Repositorio JPA para operaciones de acceso a datos sobre la tabla {@code usuarios}.
+ *
+ * @see "OET2 Persistencia Relacional"
+ * @see "RF1 Registro y autenticación"
+ */
 @Repository
 public interface RepositorioUsuario extends JpaRepository<Usuario, Long> {
 
-    // Buscar usuario por correo (para login y registro)
+    /**
+     * Localiza un usuario por su correo electrónico exacto.
+     *
+     * @param correo correo electrónico del usuario
+     * @return {@link Optional} con el usuario si existe
+     */
     Optional<Usuario> findByCorreo(String correo);
 
-    // Comprobar si un correo ya existe antes de registrar (CU 01)
+    /**
+     * Comprueba si ya existe una cuenta registrada con ese correo (CU 01).
+     *
+     * @param correo correo a comprobar
+     * @return {@code true} si ya está dado de alta
+     */
     boolean existsByCorreo(String correo);
 
-    // Buscar usuarios por nombre (o parte del nombre)
     List<Usuario> findByNombreContainingIgnoreCase(String nombre);
 
-    // Buscar usuarios según su nivel deportivo
     List<Usuario> findByNivelDeportivo(String nivelDeportivo);
 
-    // Buscar usuarios por una edad exacta
     List<Usuario> findByEdad(Integer edad);
 
-    // Buscar usuarios dentro de un rango de edad (ej: de 18 a 35 años)
     List<Usuario> findByEdadBetween(Integer edadMin, Integer edadMax);
 
-    // Buscar usuarios por rol (ej: "USUARIO", "ADMIN")
     List<Usuario> findByRol(String rol);
 }

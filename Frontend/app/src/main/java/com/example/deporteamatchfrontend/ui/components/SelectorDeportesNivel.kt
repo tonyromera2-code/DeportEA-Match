@@ -22,6 +22,11 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import kotlin.math.roundToInt
 
+/**
+ * Catálogo maestro de actividades (Deportivas, Sociodeportivas, Culturales,
+ * Ocio y Con mascotas), utilidades de cálculo/parseo de nivel 0-10 y componentes
+ * de selección y visualización de perfil deportivo.
+ */
 data class ActividadCatalogo(
     val nombre: String,
     val categoria: String

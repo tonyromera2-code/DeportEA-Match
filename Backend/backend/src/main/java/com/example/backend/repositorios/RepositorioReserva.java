@@ -7,21 +7,22 @@ import org.springframework.stereotype.Repository;
 import java.util.List;
 import java.util.Optional;
 
+/**
+ * Repositorio JPA para gestionar las inscripciones y solicitudes de participación en eventos.
+ *
+ * @see "OET2 Persistencia Relacional"
+ * @see "RF5 Gestión de Reservas"
+ */
 @Repository
 public interface RepositorioReserva extends JpaRepository<Reserva, Long> {
 
-    // Buscar todas las reservas realizadas por un usuario específico (sus partidos apuntados)
     List<Reserva> findByUsuarioId(Long usuarioId);
 
-    // Buscar todas las reservas de un evento específico (la lista de participantes de un partido)
     List<Reserva> findByEventoId(Long eventoId);
 
-    // Comprobar si un usuario ya está apuntado a un evento concreto (vital para evitar doble reserva)
     Optional<Reserva> findByUsuarioIdAndEventoId(Long usuarioId, Long eventoId);
 
-    // Comprobación rápida booleana de reserva existente
     boolean existsByUsuarioIdAndEventoId(Long usuarioId, Long eventoId);
 
-    // Buscar reservas según su estado (ACTIVA, CANCELADA)
     List<Reserva> findByEstado(String estado);
 }

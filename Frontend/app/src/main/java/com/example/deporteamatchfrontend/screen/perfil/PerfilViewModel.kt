@@ -1,6 +1,7 @@
 package com.example.deporteamatchfrontend.screen.perfil
 
 import android.app.Application
+import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
@@ -18,9 +19,15 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
 
+/**
+ * ViewModel del perfil privado del usuario autenticado: gestiona la carga
+ * de datos personales, estadísticas, persistencia local de notificaciones leídas,
+ * compresión/codificación de foto de perfil en Base64 y borrado de cuenta.
+ */
 class PerfilViewModel(application: Application) : AndroidViewModel(application) {
 
     private val repository = ApiRepository(application)
+    private val prefsNotif = application.getSharedPreferences("deportea_notificaciones", Context.MODE_PRIVATE)
 
     private val _perfil = MutableStateFlow<PerfilUsuario?>(null)
     val perfil: StateFlow<PerfilUsuario?> = _perfil.asStateFlow()
@@ -28,11 +35,30 @@ class PerfilViewModel(application: Application) : AndroidViewModel(application) 
     private val _estadisticas = MutableStateFlow(EstadisticasUsuario())
     val estadisticas: StateFlow<EstadisticasUsuario> = _estadisticas.asStateFlow()
 
+    private val _notificacionesLeidas = MutableStateFlow<Set<String>>(
+        prefsNotif.getStringSet("leidas", emptySet())?.toSet() ?: emptySet()
+    )
+    val notificacionesLeidas: StateFlow<Set<String>> = _notificacionesLeidas.asStateFlow()
+
     private val _cargando = MutableStateFlow(false)
     val cargando: StateFlow<Boolean> = _cargando.asStateFlow()
 
     private val _mensaje = MutableStateFlow<String?>(null)
     val mensaje: StateFlow<String?> = _mensaje.asStateFlow()
+
+    fun marcarNotificacionComoLeida(aviso: String) {
+        val actualizadas = _notificacionesLeidas.value + aviso
+        prefsNotif.edit().putStringSet("leidas", actualizadas).apply()
+        _notificacionesLeidas.value = actualizadas
+    }
+
+    fun marcarTodasComoLeidas() {
+        val todas = _estadisticas.value.notificaciones.orEmpty().filterNotNull()
+        if (todas.isEmpty()) return
+        val actualizadas = _notificacionesLeidas.value + todas
+        prefsNotif.edit().putStringSet("leidas", actualizadas).apply()
+        _notificacionesLeidas.value = actualizadas
+    }
 
     fun cargarDatosPerfil() {
         viewModelScope.launch {

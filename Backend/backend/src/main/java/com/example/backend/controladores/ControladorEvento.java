@@ -12,8 +12,17 @@ import org.springframework.web.bind.annotation.*;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 
+/**
+ * Controlador REST para el catálogo, filtrado y ciclo de vida de los eventos.
+ * Toda creación, edición o cancelación pasa obligatoriamente por endpoints validados
+ * mediante {@link Authentication} para garantizar los privilegios del organizador (RN 3 / RNF 2).
+ *
+ * @see "RF3 Creación de Eventos"
+ * @see "RF4 Búsqueda y Matchmaking"
+ * @see "RN3 Privilegios de Modificación"
+ * @see "RNF2 Seguridad y Privacidad"
+ */
 @RestController
 @RequestMapping("/api/eventos")
 public class ControladorEvento {
@@ -21,28 +30,8 @@ public class ControladorEvento {
     @Autowired
     private ServicioEvento servicioEvento;
 
-    // --- CRUD BÁSICO ---
-    @GetMapping
-    public List<Evento> listarEventos() {
-        return servicioEvento.listarEventos();
-    }
+    // --- 1. CONSULTAS Y BÚSQUEDAS ---
 
-    @GetMapping("/{id}")
-    public Optional<Evento> buscarPorId(@PathVariable Long id) {
-        return servicioEvento.buscarPorId(id);
-    }
-
-    @PostMapping
-    public Evento guardarEvento(@RequestBody Evento evento) {
-        return servicioEvento.guardarEvento(evento);
-    }
-
-    @DeleteMapping("/{id}")
-    public void eliminarEvento(@PathVariable Long id) {
-        servicioEvento.eliminarEvento(id);
-    }
-
-    // --- BÚSQUEDAS AVANZADAS ---
     @GetMapping("/estado")
     public List<Evento> buscarPorEstado(@RequestParam String estado) {
         return servicioEvento.buscarPorEstado(estado);
@@ -73,7 +62,7 @@ public class ControladorEvento {
         return servicioEvento.buscarProximosEventos(fechaActual);
     }
 
-    // --- ENDPOINTS CON REGLAS DE NEGOCIO Y JWT (RF 3, RF 4, RN 3, RN 5, CU 03, CU 04) ---
+    // --- 2. ENDPOINTS CON REGLAS DE NEGOCIO Y JWT (RF 3, RF 4, RN 3, RN 5, CU 03, CU 04) ---
 
     @GetMapping("/filtrar")
     public List<Evento> filtrarEventos(

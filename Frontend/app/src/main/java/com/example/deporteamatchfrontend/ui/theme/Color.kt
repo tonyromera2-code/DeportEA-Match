@@ -2,7 +2,12 @@ package com.example.deporteamatchfrontend.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-// Colores principales extraídos del logotipo DeportEA Match
+/**
+ * Paleta de colores corporativos de DeportEA Match extraída del logotipo oficial,
+ * con variantes para tema claro y oscuro.
+ *
+ * @see "RNF3 Usabilidad"
+ */
 val AzulMarinoLogo = Color(0xFF1E3A5F)
 val AzulMarinoClaro = Color(0xFFD6E4F7)
 val AzulMarinoOscuro = Color(0xFF10233C)

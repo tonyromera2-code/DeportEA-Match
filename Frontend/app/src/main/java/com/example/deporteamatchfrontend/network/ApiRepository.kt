@@ -5,6 +5,14 @@ import com.example.deporteamatchfrontend.data.*
 import com.example.deporteamatchfrontend.network.ApiInterface
 import retrofit2.Response
 
+/**
+ * Repositorio único del cliente Android que centraliza las llamadas a Retrofit
+ * e inyecta automáticamente la cabecera {@code Authorization: Bearer <token>} desde {@link SesionManager}.
+ *
+ * @see "OET1 Arquitectura Cliente-Servidor"
+ * @see "RNF2 Seguridad y Privacidad"
+ * @see "RNF6 Mantenibilidad (MVVM)"
+ */
 class ApiRepository(context: Context) {
 
     private val sesionManager = SesionManager(context)
@@ -75,7 +83,7 @@ class ApiRepository(context: Context) {
         return apiInterface.cancelarEvento(bearerToken(), eventoId)
     }
 
-    // --- 4. RESERVAS Y APROBACIÓN (CU 03) ---
+    // --- 4. RESERVAS Y APROBACIÓN (CU 03 / RN 9) ---
     suspend fun obtenerMisReservas(): Response<List<Reserva>> {
         return apiInterface.obtenerReservasUsuario(bearerToken(), sesionManager.obtenerUsuarioId())
     }
@@ -100,7 +108,7 @@ class ApiRepository(context: Context) {
         return apiInterface.cancelarReserva(bearerToken(), eventoId)
     }
 
-    // --- 5. COMENTARIOS Y VALORACIONES (CU 06 / CU 07) ---
+    // --- 5. COMENTARIOS, VALORACIONES Y VERIFICACIÓN (CU 06 / CU 07 / RN 10) ---
     suspend fun obtenerComentarios(eventoId: Long): Response<List<Comentario>> {
         return apiInterface.obtenerComentarios(bearerToken(), eventoId)
     }
@@ -125,6 +133,7 @@ class ApiRepository(context: Context) {
         return apiInterface.recuperarContrasena(mapOf("correo" to correo))
     }
 
+    // --- 6. PERFILES PÚBLICOS, AMISTADES Y MURO (RF 12 / RF 13) ---
     suspend fun obtenerPerfilPublico(usuarioId: Long): Response<PerfilPublico> {
         return apiInterface.obtenerPerfilPublico(bearerToken(), usuarioId)
     }

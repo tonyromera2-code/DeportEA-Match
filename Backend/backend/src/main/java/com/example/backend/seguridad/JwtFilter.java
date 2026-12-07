@@ -13,6 +13,13 @@ import org.springframework.web.filter.OncePerRequestFilter;
 import java.io.IOException;
 import java.util.Collections;
 
+/**
+ * Filtro HTTP que intercepta cada petición entrante para comprobar la cabecera
+ * {@code Authorization: Bearer <token>} e inyectar el usuario autenticado en Spring Security.
+ *
+ * @see "OET3 Desarrollo de API REST"
+ * @see "RNF2 Seguridad y Privacidad"
+ */
 @Component
 public class JwtFilter extends OncePerRequestFilter {
 

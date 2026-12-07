@@ -12,6 +12,14 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
+/**
+ * Controlador REST que expone las consultas de participantes y las operaciones
+ * autenticadas de solicitud, aprobación, rechazo y cancelación de plazas.
+ *
+ * @see "RF5 Gestión de Reservas"
+ * @see "RN9 Admisión por el Organizador"
+ * @see "RNF2 Seguridad y Privacidad"
+ */
 @RestController
 @RequestMapping("/api/reservas")
 public class ControladorReserva {
@@ -19,28 +27,8 @@ public class ControladorReserva {
     @Autowired
     private ServicioReserva servicioReserva;
 
-    // --- CRUD BÁSICO ---
-    @GetMapping
-    public List<Reserva> listarReservas() {
-        return servicioReserva.listarReservas();
-    }
+    // --- 1. CONSULTAS ---
 
-    @GetMapping("/{id}")
-    public Optional<Reserva> buscarPorId(@PathVariable Long id) {
-        return servicioReserva.buscarPorId(id);
-    }
-
-    @PostMapping
-    public Reserva guardarReserva(@RequestBody Reserva reserva) {
-        return servicioReserva.guardarReserva(reserva);
-    }
-
-    @DeleteMapping("/{id}")
-    public void eliminarReserva(@PathVariable Long id) {
-        servicioReserva.eliminarReserva(id);
-    }
-
-    // --- BÚSQUEDAS AVANZADAS ---
     @GetMapping("/usuario/{usuarioId}")
     public List<Reserva> buscarPorUsuario(@PathVariable Long usuarioId) {
         return servicioReserva.buscarPorUsuario(usuarioId);
@@ -61,7 +49,7 @@ public class ControladorReserva {
         return servicioReserva.buscarPorEstado(estado);
     }
 
-    // --- ENDPOINTS CON REGLAS DE NEGOCIO Y JWT ---
+    // --- 2. OPERACIONES CON REGLAS DE NEGOCIO Y JWT ---
 
     @PostMapping("/inscribir/{eventoId}")
     public ResponseEntity<?> inscribirse(@PathVariable Long eventoId, Authentication auth) {

@@ -25,12 +25,20 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.deporteamatchfrontend.R
 
+/**
+ * Barra superior reutilizable con identidad visual de DeportEA Match,
+ * navegación hacia atrás opcional, botón de cierre de sesión y campanita
+ * de notificaciones con insignia de avisos no leídos.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DeportEATopBar(
     titulo: String,
     navigateBack: (() -> Unit)? = null,
     notificaciones: List<String> = emptyList(),
+    notificacionesLeidas: Set<String>? = null,
+    onMarcarNotificacionLeida: ((String) -> Unit)? = null,
+    onMarcarTodasLeidas: (() -> Unit)? = null,
     mostrarCampanita: Boolean = true,
     onPulsarNotificacion: ((String) -> Unit)? = null,
     onCerrarSesion: (() -> Unit)? = null,
@@ -41,24 +49,39 @@ fun DeportEATopBar(
         context.getSharedPreferences("deportea_notificaciones", Context.MODE_PRIVATE)
     }
 
-    var leidas by remember {
+    var leidasLocal by remember {
         mutableStateOf(prefs.getStringSet("leidas", emptySet())?.toSet() ?: emptySet())
     }
     var mostrarPanelAvisos by remember { mutableStateOf(false) }
 
     LaunchedEffect(notificaciones, mostrarPanelAvisos) {
-        leidas = prefs.getStringSet("leidas", emptySet())?.toSet() ?: emptySet()
+        leidasLocal = prefs.getStringSet("leidas", emptySet())?.toSet() ?: emptySet()
     }
 
-    val sinLeer = remember(notificaciones, leidas) {
-        notificaciones.filterNot { it in leidas }
+    val leidasEfectivas = notificacionesLeidas ?: leidasLocal
+
+    val sinLeer = remember(notificaciones, leidasEfectivas) {
+        notificaciones.filterNot { it in leidasEfectivas }
     }
 
-    fun marcarComoLeidas(lista: List<String>) {
-        if (lista.isEmpty()) return
-        val actualizadas = HashSet(leidas).apply { addAll(lista) }
-        prefs.edit().putStringSet("leidas", actualizadas).apply()
-        leidas = actualizadas
+    fun marcarUnaComoLeida(aviso: String) {
+        if (onMarcarNotificacionLeida != null) {
+            onMarcarNotificacionLeida(aviso)
+        } else {
+            val actualizadas = HashSet(leidasLocal).apply { add(aviso) }
+            prefs.edit().putStringSet("leidas", actualizadas).apply()
+            leidasLocal = actualizadas
+        }
+    }
+
+    fun marcarTodas() {
+        if (onMarcarTodasLeidas != null) {
+            onMarcarTodasLeidas()
+        } else if (sinLeer.isNotEmpty()) {
+            val actualizadas = HashSet(leidasLocal).apply { addAll(sinLeer) }
+            prefs.edit().putStringSet("leidas", actualizadas).apply()
+            leidasLocal = actualizadas
+        }
     }
 
     TopAppBar(
@@ -149,10 +172,7 @@ fun DeportEATopBar(
     if (mostrarPanelAvisos) {
         val avisosRecientes = notificaciones.asReversed()
         AlertDialog(
-            onDismissRequest = {
-                marcarComoLeidas(sinLeer)
-                mostrarPanelAvisos = false
-            },
+            onDismissRequest = { mostrarPanelAvisos = false },
             title = { Text("Avisos y Actividad") },
             text = {
                 if (avisosRecientes.isEmpty()) {
@@ -168,7 +188,7 @@ fun DeportEATopBar(
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         avisosRecientes.forEach { aviso ->
-                            val esNuevo = aviso !in leidas
+                            val esNuevo = aviso !in leidasEfectivas
                             Surface(
                                 shape = RoundedCornerShape(10.dp),
                                 color = if (esNuevo) {
@@ -179,7 +199,7 @@ fun DeportEATopBar(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .clickable {
-                                        marcarComoLeidas(sinLeer)
+                                        marcarUnaComoLeida(aviso)
                                         mostrarPanelAvisos = false
                                         onPulsarNotificacion?.invoke(aviso)
                                     }
@@ -219,11 +239,15 @@ fun DeportEATopBar(
                     }
                 }
             },
+            dismissButton = {
+                if (sinLeer.isNotEmpty()) {
+                    TextButton(onClick = { marcarTodas() }) {
+                        Text("Marcar todas como leídas")
+                    }
+                }
+            },
             confirmButton = {
-                TextButton(onClick = {
-                    marcarComoLeidas(sinLeer)
-                    mostrarPanelAvisos = false
-                }) {
+                TextButton(onClick = { mostrarPanelAvisos = false }) {
                     Text("Cerrar")
                 }
             }

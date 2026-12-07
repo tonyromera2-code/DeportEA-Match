@@ -35,56 +35,6 @@ private fun String.normalizarTexto(): String {
         .replace("\\p{InCombiningDiacriticalMarks}+".toRegex(), "")
 }
 
-// Relación de municipios con sus pedanías y núcleos cercanos
-private val PEDANIAS_POR_MUNICIPIO: Map<String, List<String>> = mapOf(
-    "caravaca" to listOf(
-        "caravaca", "caravaca de la cruz", "barranda", "archivel", "singla",
-        "pinilla", "caneja", "navares", "la almudema", "almudema", "el moralejo",
-        "moralejo", "los prados", "royos", "la encarnacion", "encarnacion",
-        "fuentes del marques", "las fuentes", "benablon", "tarragoya"
-    ),
-    "cehegin" to listOf(
-        "cehegin", "canara", "valentin", "campillo de los jimenez", "el chaparral",
-        "burete", "algezares", "escobar"
-    ),
-    "bullas" to listOf(
-        "bullas", "la copa", "copa de bullas", "salto del usero"
-    ),
-    "moratalla" to listOf(
-        "moratalla", "benizar", "sabinar", "calasparra", "campo de san juan",
-        "zaen", "la puerta", "otazo", "inazares"
-    ),
-    "calasparra" to listOf(
-        "calasparra", "valentin", "el espinal", "cañada manzano"
-    ),
-    "murcia" to listOf(
-        "murcia", "el palmar", "espinardo", "la alberca", "alcantarilla",
-        "santomera", "beniajan", "cabezo de torres", "puente tocinos", "guadalupe",
-        "la ñora", "sangonera", "algezares", "santo angel", "los garres",
-        "torreaguera", "monteagudo", "churra", "sucina", "corvera"
-    ),
-    "cartagena" to listOf(
-        "cartagena", "cabo de palos", "la manga", "los belones", "el algar",
-        "la union", "pozo estrecho", "la palma", "isla plana", "la azohia",
-        "canteras", "molinos marfagones", "perin", "tallante"
-    ),
-    "lorca" to listOf(
-        "lorca", "la hoya", "puerto lumbreras", "zarcilla de ramos", "la paca",
-        "coy", "aviles", "almendricos", "purias", "ramonete", "puntas de calnegre"
-    )
-)
-
-private fun expandirTerminosBusqueda(terminoNormalizado: String): List<String> {
-    if (terminoNormalizado.isBlank()) return emptyList()
-    val resultado = linkedSetOf(terminoNormalizado)
-    for ((claveMunicipio, localidades) in PEDANIAS_POR_MUNICIPIO) {
-        if (terminoNormalizado.contains(claveMunicipio) || claveMunicipio.contains(terminoNormalizado)) {
-            resultado.addAll(localidades)
-        }
-    }
-    return resultado.toList()
-}
-
 private fun resolverCategoriaActividad(nombreActividad: String?): String {
     if (nombreActividad.isNullOrBlank()) return "Deportivas"
     val normalizada = nombreActividad.normalizarTexto()
@@ -95,10 +45,17 @@ private fun resolverCategoriaActividad(nombreActividad: String?): String {
     return encontrada?.categoria ?: "Deportivas"
 }
 
+/**
+ * Pantalla principal de exploración y matchmaking de eventos con búsqueda por
+ * texto/localidad, filtros por categoría, nivel y plazas libres.
+ */
 @Composable
 fun ExplorarEventosScreen(
     eventosViewModel: EventosViewModel,
     notificaciones: List<String> = emptyList(),
+    notificacionesLeidas: Set<String> = emptySet(),
+    onMarcarNotificacionLeida: ((String) -> Unit)? = null,
+    onMarcarTodasLeidas: (() -> Unit)? = null,
     onPulsarNotificacion: ((String) -> Unit)? = null,
     onCerrarSesion: (() -> Unit)? = null,
     onAbrirDetalle: (Evento) -> Unit,
@@ -108,7 +65,7 @@ fun ExplorarEventosScreen(
     val cargando by eventosViewModel.cargando.collectAsState()
     val context = LocalContext.current
 
-    // Caché de municipios resueltos por Geocoder para eventos que solo tenían nombre de pedanía/calle
+    // Caché de municipios y provincias resueltos dinámicamente por Geocoder
     val municipiosGeocodificados = remember { mutableStateMapOf<Long, String>() }
 
     LaunchedEffect(todosEventos) {
@@ -124,6 +81,7 @@ fun ExplorarEventosScreen(
                         if (!resultados.isNullOrEmpty()) {
                             val dir = resultados[0]
                             val infoExtra = listOfNotNull(
+                                dir.subLocality,
                                 dir.locality,
                                 dir.subAdminArea,
                                 dir.adminArea
@@ -165,7 +123,6 @@ fun ExplorarEventosScreen(
         municipiosGeocodificados.size
     ) {
         val termino = consultaBusqueda.normalizarTexto()
-        val terminosExpandidos = expandirTerminosBusqueda(termino)
 
         todosEventos.filter { ev ->
             val coincideTexto = if (termino.isEmpty()) true else {
@@ -180,7 +137,7 @@ fun ExplorarEventosScreen(
                     ev.nivelExigido
                 ).joinToString(" ").normalizarTexto()
 
-                terminosExpandidos.any { t -> indiceEvento.contains(t) }
+                indiceEvento.contains(termino)
             }
 
             val coincideCategoria = if (categoriaSeleccionada == "Todas") true else {
@@ -205,6 +162,9 @@ fun ExplorarEventosScreen(
             DeportEATopBar(
                 titulo = "Explorar",
                 notificaciones = notificaciones,
+                notificacionesLeidas = notificacionesLeidas,
+                onMarcarNotificacionLeida = onMarcarNotificacionLeida,
+                onMarcarTodasLeidas = onMarcarTodasLeidas,
                 onPulsarNotificacion = onPulsarNotificacion,
                 onCerrarSesion = onCerrarSesion
             )
@@ -228,7 +188,7 @@ fun ExplorarEventosScreen(
             OutlinedTextField(
                 value = consultaBusqueda,
                 onValueChange = { consultaBusqueda = it },
-                placeholder = { Text("Buscar por deporte, ciudad, pedanía, fecha...") },
+                placeholder = { Text("Buscar por deporte, ciudad, zona, fecha...") },
                 leadingIcon = { Icon(Icons.Default.Search, contentDescription = "Buscar") },
                 trailingIcon = {
                     if (consultaBusqueda.isNotEmpty()) {

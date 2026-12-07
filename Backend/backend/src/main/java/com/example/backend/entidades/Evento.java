@@ -3,6 +3,16 @@ package com.example.backend.entidades;
 import jakarta.persistence.*;
 import java.time.LocalDateTime;
 
+/**
+ * Entidad JPA que modela una actividad o quedada socio-deportiva o cultural.
+ * Mantiene una relación Many-to-One con el usuario que la organiza y almacena
+ * el estado del ciclo de vida del encuentro junto con posibles avisos de cambio.
+ *
+ * @see "OET2 Persistencia Relacional"
+ * @see "RF3 Creación de Eventos"
+ * @see "RF4 Búsqueda y Matchmaking"
+ * @see "RF10 Notificaciones"
+ */
 @Entity
 @Table(name = "eventos")
 public class Evento {
@@ -30,7 +40,7 @@ public class Evento {
     private LocalDateTime fechaEvento;
 
     @Column(nullable = false)
-    private Integer duracion; // DuraciÃ³n estimada en minutos
+    private Integer duracion; // Duración estimada en minutos
 
     @Column(nullable = false, length = 50)
     private String estado; // ACTIVO, COMPLETADO, CANCELADO
@@ -38,16 +48,30 @@ public class Evento {
     @Column(name = "aviso_cambio")
     private String avisoCambio;
 
-    // RelaciÃ³n Many-to-One: Un evento es organizado por un Ãºnico usuario
+    // Un evento siempre tiene un único organizador responsable
     @ManyToOne(fetch = FetchType.EAGER)
     @JoinColumn(name = "id_organizador", nullable = false)
     private Usuario organizador;
 
-    // Constructor vacÃ­o obligatorio por JPA/Hibernate
+    /**
+     * Constructor vacío obligatorio para JPA/Hibernate.
+     */
     public Evento() {
     }
 
-    // Constructor con parÃ¡metros principales
+    /**
+     * Constructor con los atributos principales de una actividad.
+     *
+     * @param titulo       título descriptivo de la quedada
+     * @param actividad    deporte o actividad cultural/social
+     * @param nivelExigido nivel recomendado para participar
+     * @param vacantes     número de plazas libres disponibles
+     * @param ubicacion    dirección o punto de encuentro
+     * @param fechaEvento  fecha y hora de inicio del evento
+     * @param duracion     duración prevista en minutos
+     * @param estado       estado inicial (habitualmente ACTIVO)
+     * @param organizador  usuario creador del evento
+     */
     public Evento(String titulo, String actividad, String nivelExigido, Integer vacantes, String ubicacion, LocalDateTime fechaEvento, Integer duracion, String estado, Usuario organizador) {
         this.titulo = titulo;
         this.actividad = actividad;
@@ -60,7 +84,6 @@ public class Evento {
         this.organizador = organizador;
     }
 
-    // Getters y Setters
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }
 

@@ -1,8 +1,15 @@
 package com.example.deporteamatchfrontend.data
 
-
 import com.google.gson.annotations.SerializedName
 
+/**
+ * Modelo que representa el perfil socio-deportivo completo del usuario autenticado,
+ * incluyendo su fotografía codificada en Base64.
+ *
+ * @see "OEF1 Sistema de registro y perfiles"
+ * @see "RF2 Gestión de Perfil"
+ * @see "CU02 Gestionar Perfil Socio-Deportivo"
+ */
 data class PerfilUsuario(
     @SerializedName("biografia")
     val biografia: String? = null,

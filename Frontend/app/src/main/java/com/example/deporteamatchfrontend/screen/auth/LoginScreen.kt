@@ -21,6 +21,10 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import com.example.deporteamatchfrontend.R
 
+/**
+ * Pantalla de inicio de sesión con acceso mediante correo y contraseña,
+ * diálogo de recuperación de clave temporal y enlace al registro.
+ */
 @Composable
 fun LoginScreen(
     authViewModel: AuthViewModel,

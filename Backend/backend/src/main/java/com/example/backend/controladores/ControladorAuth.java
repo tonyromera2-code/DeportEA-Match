@@ -17,6 +17,16 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 
+/**
+ * Controlador REST encargado de los procesos públicos de autenticación:
+ * registro con validación defensiva, verificación por correo electrónico mediante
+ * código de 6 dígitos, recuperación de contraseña e inicio de sesión con JWT.
+ *
+ * @see "RF1 Registro y autenticación"
+ * @see "RNF2 Seguridad y Privacidad"
+ * @see "RN10 Verificación de Cuenta por Correo Electrónico"
+ * @see "CU01 Registro e Inicio de Sesión"
+ */
 @RestController
 @RequestMapping("/api/auth")
 public class ControladorAuth {
@@ -33,12 +43,34 @@ public class ControladorAuth {
     @Autowired
     private ServicioEmail servicioEmail;
 
+    // Almacén temporal en memoria para vincular cada correo con su OTP de 6 dígitos
     private final Map<String, String> codigosVerificacion = new ConcurrentHashMap<>();
     private final SecureRandom random = new SecureRandom();
 
+    /**
+     * Da de alta un nuevo usuario en estado {@code PENDIENTE_VERIFICACION} y envía el código
+     * de activación a su correo electrónico. Incluye validación defensiva para devolver un
+     * 400 Bad Request limpio ante peticiones incompletas (RF 1 / RNF 2 / RN 10).
+     *
+     * @param nuevoUsuario datos recibidos en el cuerpo JSON
+     * @return respuesta HTTP 201 si se creó y envió el código, o 400/503 en caso de error
+     */
     @PostMapping("/registro")
-    public ResponseEntity<?> registrar(@RequestBody Usuario nuevoUsuario) {
-        String correo = nuevoUsuario.getCorreo() != null ? nuevoUsuario.getCorreo().trim().toLowerCase() : "";
+    public ResponseEntity<?> registrar(@RequestBody(required = false) Usuario nuevoUsuario) {
+        if (nuevoUsuario == null
+                || nuevoUsuario.getNombre() == null || nuevoUsuario.getNombre().isBlank()
+                || nuevoUsuario.getCorreo() == null || nuevoUsuario.getCorreo().isBlank()
+                || nuevoUsuario.getContrasena() == null || nuevoUsuario.getContrasena().isBlank()) {
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                    .body(Map.of("error", "El nombre, el correo electrónico y la contraseña son obligatorios"));
+        }
+
+        if (nuevoUsuario.getContrasena().length() < 6) {
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                    .body(Map.of("error", "La contraseña debe tener al menos 6 caracteres"));
+        }
+
+        String correo = nuevoUsuario.getCorreo().trim().toLowerCase();
         Optional<Usuario> existenteOpt = repositorioUsuario.findByCorreo(correo);
 
         if (existenteOpt.isPresent() && !"PENDIENTE_VERIFICACION".equalsIgnoreCase(existenteOpt.get().getEstadoCuenta())) {
@@ -55,7 +87,7 @@ public class ControladorAuth {
         usuario.setBiografia(nuevoUsuario.getBiografia());
         usuario.setFechaRegistro(LocalDateTime.now());
         usuario.setEstadoCuenta("PENDIENTE_VERIFICACION");
-        if (nuevoUsuario.getRol() == null || nuevoUsuario.getRol().isEmpty()) {
+        if (nuevoUsuario.getRol() == null || nuevoUsuario.getRol().isBlank()) {
             usuario.setRol("USUARIO");
         } else {
             usuario.setRol(nuevoUsuario.getRol());
@@ -81,6 +113,13 @@ public class ControladorAuth {
         return ResponseEntity.status(HttpStatus.CREATED).body(respuesta);
     }
 
+    /**
+     * Valida el código de 6 dígitos enviado al correo electrónico, activa la cuenta
+     * y devuelve el token JWT para iniciar sesión automáticamente (RF 1 / RN 10).
+     *
+     * @param datos mapa con {@code correo} y {@code codigo}
+     * @return token JWT y datos de sesión del usuario activado
+     */
     @PostMapping("/verificar")
     public ResponseEntity<?> verificarCuenta(@RequestBody Map<String, String> datos) {
         String correo = datos.getOrDefault("correo", "").trim().toLowerCase();
@@ -115,6 +154,12 @@ public class ControladorAuth {
         return ResponseEntity.ok(respuesta);
     }
 
+    /**
+     * Genera y reenvía un nuevo código de verificación de 6 dígitos al correo indicado (RF 1).
+     *
+     * @param datos mapa con la clave {@code correo}
+     * @return confirmación del envío
+     */
     @PostMapping("/reenviar-codigo")
     public ResponseEntity<?> reenviarCodigo(@RequestBody Map<String, String> datos) {
         String correo = datos.getOrDefault("correo", "").trim().toLowerCase();
@@ -136,6 +181,13 @@ public class ControladorAuth {
         return ResponseEntity.ok(Map.of("mensaje", "Nuevo código enviado a tu correo electrónico"));
     }
 
+    /**
+     * Restablece la contraseña generando una clave temporal cifrada con BCrypt y enviándola
+     * al correo del usuario (RF 1).
+     *
+     * @param datos mapa con el correo registrado
+     * @return mensaje confirmando el envío
+     */
     @PostMapping("/recuperar")
     public ResponseEntity<?> recuperarContrasena(@RequestBody Map<String, String> datos) {
         String correo = datos.getOrDefault("correo", "").trim().toLowerCase();
@@ -162,10 +214,26 @@ public class ControladorAuth {
         return ResponseEntity.ok(Map.of("mensaje", "Hemos enviado una contraseña temporal a tu correo electrónico"));
     }
 
+    /**
+     * Autentica las credenciales del usuario verificando el hash BCrypt y el estado de su cuenta
+     * antes de emitir un token JWT válido por 24 horas (RF 1 / RNF 2 / RN 8 / RN 10).
+     *
+     * @param credenciales mapa con {@code correo} y {@code contrasena}
+     * @return token JWT y datos básicos del perfil, o error 400/401/403
+     */
     @PostMapping("/login")
-    public ResponseEntity<?> login(@RequestBody Map<String, String> credenciales) {
+    public ResponseEntity<?> login(@RequestBody(required = false) Map<String, String> credenciales) {
+        if (credenciales == null) {
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                    .body(Map.of("error", "Debes introducir correo y contraseña"));
+        }
         String correo = credenciales.getOrDefault("correo", "").trim().toLowerCase();
         String contrasena = credenciales.get("contrasena");
+
+        if (correo.isEmpty() || contrasena == null || contrasena.isBlank()) {
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                    .body(Map.of("error", "Debes introducir correo y contraseña"));
+        }
 
         Optional<Usuario> usuarioOpt = repositorioUsuario.findByCorreo(correo);
         if (usuarioOpt.isEmpty() || !passwordEncoder.matches(contrasena, usuarioOpt.get().getContrasena())) {
@@ -177,6 +245,10 @@ public class ControladorAuth {
         if ("PENDIENTE_VERIFICACION".equalsIgnoreCase(usuario.getEstadoCuenta())) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN)
                     .body(Map.of("error", "Debes verificar tu cuenta con el código enviado a tu correo antes de entrar"));
+        }
+        if ("EN_REVISION".equalsIgnoreCase(usuario.getEstadoCuenta())) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                    .body(Map.of("error", "Tu cuenta se encuentra en revisión por acumulación de denuncias y el acceso está temporalmente suspendido"));
         }
         if ("BLOQUEADA".equalsIgnoreCase(usuario.getEstadoCuenta()) || "ELIMINADA".equalsIgnoreCase(usuario.getEstadoCuenta())) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN)

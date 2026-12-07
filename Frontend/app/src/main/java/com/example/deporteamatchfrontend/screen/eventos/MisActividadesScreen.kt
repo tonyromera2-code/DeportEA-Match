@@ -22,7 +22,11 @@ import androidx.compose.ui.unit.dp
 import com.example.deporteamatchfrontend.data.Evento
 import com.example.deporteamatchfrontend.data.Reserva
 import com.example.deporteamatchfrontend.ui.components.DeportEATopBar
+import kotlinx.coroutines.delay
 import java.time.LocalDateTime
+import java.time.ZoneId
+
+private val ZONA_MADRID: ZoneId = ZoneId.of("Europe/Madrid")
 
 private enum class EstadoVisualActividad(
     val etiqueta: String,
@@ -33,38 +37,56 @@ private enum class EstadoVisualActividad(
     PENDIENTE("Aceptada · Próxima", Color(0xFF2E7D32), false),
     EN_DESARROLLO("En desarrollo", Color(0xFFF9A825), false),
     CONCLUIDA("Concluida", Color(0xFFD32F2F), true),
+    RECHAZADA("No admitida", Color(0xFFD32F2F), true),
     CANCELADA("Cancelada", Color(0xFFD32F2F), true)
 }
 
-private fun calcularEstadoVisual(evento: Evento, estadoReserva: String? = null): EstadoVisualActividad {
-    if (evento.estado.equals("CANCELADO", ignoreCase = true)) {
+private fun calcularEstadoVisual(
+    evento: Evento,
+    estadoReserva: String? = null,
+    ahoraMadrid: LocalDateTime = LocalDateTime.now(ZONA_MADRID)
+): EstadoVisualActividad {
+    if (evento.estado.equals("CANCELADO", ignoreCase = true) ||
+        estadoReserva.equals("CANCELADA", ignoreCase = true)
+    ) {
         return EstadoVisualActividad.CANCELADA
+    }
+    if (estadoReserva.equals("RECHAZADA", ignoreCase = true)) {
+        return EstadoVisualActividad.RECHAZADA
     }
     if (evento.estado.equals("COMPLETADO", ignoreCase = true)) {
         return EstadoVisualActividad.CONCLUIDA
-    }
-    if (estadoReserva.equals("PENDIENTE", ignoreCase = true)) {
-        return EstadoVisualActividad.SOLICITUD_PENDIENTE
     }
     return try {
         val inicio = LocalDateTime.parse(evento.fechaEvento ?: "")
         val duracionMin = (evento.duracion ?: 60).toLong()
         val fin = inicio.plusMinutes(duracionMin)
-        val ahora = LocalDateTime.now()
         when {
-            ahora.isBefore(inicio) -> EstadoVisualActividad.PENDIENTE
-            !ahora.isAfter(fin) -> EstadoVisualActividad.EN_DESARROLLO
-            else -> EstadoVisualActividad.CONCLUIDA
+            ahoraMadrid.isAfter(fin) -> EstadoVisualActividad.CONCLUIDA
+            estadoReserva.equals("PENDIENTE", ignoreCase = true) -> EstadoVisualActividad.SOLICITUD_PENDIENTE
+            ahoraMadrid.isBefore(inicio) -> EstadoVisualActividad.PENDIENTE
+            else -> EstadoVisualActividad.EN_DESARROLLO
         }
     } catch (_: Exception) {
-        EstadoVisualActividad.PENDIENTE
+        if (estadoReserva.equals("PENDIENTE", ignoreCase = true)) {
+            EstadoVisualActividad.SOLICITUD_PENDIENTE
+        } else {
+            EstadoVisualActividad.PENDIENTE
+        }
     }
 }
 
+/**
+ * Pantalla de seguimiento personal dividida en "Mis Reservas" y "Organizados por mí",
+ * con semáforo temporal en vivo (zona Europe/Madrid) entre actividades activas y concluidas.
+ */
 @Composable
 fun MisActividadesScreen(
     eventosViewModel: EventosViewModel,
     notificaciones: List<String> = emptyList(),
+    notificacionesLeidas: Set<String> = emptySet(),
+    onMarcarNotificacionLeida: ((String) -> Unit)? = null,
+    onMarcarTodasLeidas: (() -> Unit)? = null,
     onPulsarNotificacion: ((String) -> Unit)? = null,
     onCerrarSesion: (() -> Unit)? = null,
     onAbrirDetalle: (Evento) -> Unit,
@@ -76,10 +98,15 @@ fun MisActividadesScreen(
 
     var pestanaSeleccionada by remember { mutableIntStateOf(0) }
     val titulos = listOf("Mis Reservas", "Organizados por mí")
+    var ahoraMadrid by remember { mutableStateOf(LocalDateTime.now(ZONA_MADRID)) }
 
     LaunchedEffect(Unit) {
         eventosViewModel.cargarEventosFiltrados()
         eventosViewModel.cargarMisActividades()
+        while (true) {
+            delay(5_000)
+            ahoraMadrid = LocalDateTime.now(ZONA_MADRID)
+        }
     }
 
     Scaffold(
@@ -87,6 +114,9 @@ fun MisActividadesScreen(
             DeportEATopBar(
                 titulo = "Mis Eventos",
                 notificaciones = notificaciones,
+                notificacionesLeidas = notificacionesLeidas,
+                onMarcarNotificacionLeida = onMarcarNotificacionLeida,
+                onMarcarTodasLeidas = onMarcarTodasLeidas,
                 onPulsarNotificacion = onPulsarNotificacion,
                 onCerrarSesion = onCerrarSesion
             )
@@ -120,7 +150,12 @@ fun MisActividadesScreen(
 
             val listaItems: List<Pair<Evento, String?>> = if (pestanaSeleccionada == 0) {
                 misReservas
-                    .filter { it.estado == "ACTIVA" || it.estado == "PENDIENTE" }
+                    .filter {
+                        it.estado == "ACTIVA" ||
+                                it.estado == "PENDIENTE" ||
+                                it.estado == "RECHAZADA" ||
+                                it.estado == "CANCELADA"
+                    }
                     .mapNotNull { reserva ->
                         val ev = todosEventos.find { it.id == reserva.evento?.id }
                             ?: reserva.evento?.aEventoPrincipal()
@@ -130,11 +165,11 @@ fun MisActividadesScreen(
                 misEventosCreados.map { it to null }
             }
 
-            val pendientesYEnCurso = remember(listaItems) {
-                listaItems.filter { (ev, est) -> !calcularEstadoVisual(ev, est).esConcluida }
+            val pendientesYEnCurso = remember(listaItems, ahoraMadrid) {
+                listaItems.filter { (ev, est) -> !calcularEstadoVisual(ev, est, ahoraMadrid).esConcluida }
             }
-            val concluidas = remember(listaItems) {
-                listaItems.filter { (ev, est) -> calcularEstadoVisual(ev, est).esConcluida }
+            val concluidas = remember(listaItems, ahoraMadrid) {
+                listaItems.filter { (ev, est) -> calcularEstadoVisual(ev, est, ahoraMadrid).esConcluida }
             }
 
             if (listaItems.isEmpty()) {
@@ -172,6 +207,7 @@ fun MisActividadesScreen(
                             TarjetaActividadConEstado(
                                 evento = evento,
                                 estadoReserva = estadoRes,
+                                ahoraMadrid = ahoraMadrid,
                                 onClick = { onAbrirDetalle(evento) }
                             )
                         }
@@ -201,6 +237,7 @@ fun MisActividadesScreen(
                             TarjetaActividadConEstado(
                                 evento = evento,
                                 estadoReserva = estadoRes,
+                                ahoraMadrid = ahoraMadrid,
                                 onClick = { onAbrirDetalle(evento) }
                             )
                         }
@@ -215,9 +252,12 @@ fun MisActividadesScreen(
 private fun TarjetaActividadConEstado(
     evento: Evento,
     estadoReserva: String? = null,
+    ahoraMadrid: LocalDateTime,
     onClick: () -> Unit
 ) {
-    val estadoVisual = remember(evento, estadoReserva) { calcularEstadoVisual(evento, estadoReserva) }
+    val estadoVisual = remember(evento, estadoReserva, ahoraMadrid) {
+        calcularEstadoVisual(evento, estadoReserva, ahoraMadrid)
+    }
 
     ElevatedCard(
         modifier = Modifier

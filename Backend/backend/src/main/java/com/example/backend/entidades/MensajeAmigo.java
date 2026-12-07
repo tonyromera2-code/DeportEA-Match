@@ -3,6 +3,12 @@ package com.example.backend.entidades;
 import jakarta.persistence.*;
 import java.time.LocalDateTime;
 
+/**
+ * Entidad JPA que representa una publicación en el muro personal de un usuario.
+ * Solo accesible para el propio dueño del perfil y sus amigos con solicitud aceptada.
+ *
+ * @see "RF13 Muro Social Privado entre Amigos"
+ */
 @Entity
 @Table(name = "mensajes_amigos")
 public class MensajeAmigo {
@@ -26,6 +32,9 @@ public class MensajeAmigo {
     @Column(nullable = false)
     private LocalDateTime fecha = LocalDateTime.now();
 
+    /**
+     * Constructor vacío requerido por JPA.
+     */
     public MensajeAmigo() {}
 
     public Long getId() { return id; }

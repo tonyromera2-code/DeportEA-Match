@@ -29,11 +29,18 @@ import com.example.deporteamatchfrontend.ui.components.ListaDeportesPerfilCard
 import com.example.deporteamatchfrontend.ui.components.parsearBiografiaADeportes
 import kotlinx.coroutines.launch
 
+/**
+ * Pantalla del perfil público de otro deportista: muestra su foto, nivel,
+ * estadísticas, disciplinas deportivas, acciones dinámicas de amistad y su muro social.
+ */
 @OptIn(ExperimentalGlideComposeApi::class)
 @Composable
 fun PerfilPublicoScreen(
     usuarioId: Long,
     notificaciones: List<String> = emptyList(),
+    notificacionesLeidas: Set<String> = emptySet(),
+    onMarcarNotificacionLeida: ((String) -> Unit)? = null,
+    onMarcarTodasLeidas: (() -> Unit)? = null,
     onPulsarNotificacion: ((String) -> Unit)? = null,
     onVolver: () -> Unit
 ) {
@@ -69,6 +76,9 @@ fun PerfilPublicoScreen(
             DeportEATopBar(
                 titulo = perfil?.nombre ?: "Perfil Deportista",
                 notificaciones = notificaciones,
+                notificacionesLeidas = notificacionesLeidas,
+                onMarcarNotificacionLeida = onMarcarNotificacionLeida,
+                onMarcarTodasLeidas = onMarcarTodasLeidas,
                 onPulsarNotificacion = onPulsarNotificacion,
                 navigateBack = onVolver
             )

@@ -24,6 +24,16 @@ import retrofit2.http.PUT
 import retrofit2.http.Path
 import retrofit2.http.Query
 
+/**
+ * Definición declarativa de todos los endpoints REST consumidos mediante Retrofit.
+ * Incluye la configuración del cliente HTTP apuntando al servidor desplegado en la nube.
+ *
+ * @see "OET1 Arquitectura Cliente-Servidor"
+ * @see "OET3 Desarrollo de API REST"
+ * @see "RNF1 Arquitectura y Comunicación"
+ * @see "RNF2 Seguridad y Privacidad"
+ * @see "RNF7 Despliegue Cloud y Correo Transaccional"
+ */
 interface ApiInterface {
     // --- AUTENTICACIÓN (CU 01) ---
     @POST("api/auth/registro")
@@ -83,7 +93,7 @@ interface ApiInterface {
         @Path("id") eventoId: Long
     ): Response<Evento>
 
-    // --- RESERVAS Y APROBACIÓN (CU 03) ---
+    // --- RESERVAS Y APROBACIÓN (CU 03 / RN 9) ---
     @GET("api/reservas/usuario/{usuarioId}")
     suspend fun obtenerReservasUsuario(
         @Header("Authorization") token: String,
@@ -141,6 +151,7 @@ interface ApiInterface {
         @Body valoracion: Valoracion
     ): Response<Any>
 
+    // --- VERIFICACIÓN DE CUENTA Y RECUPERACIÓN (RN 10) ---
     @POST("api/auth/verificar")
     suspend fun verificarCuenta(@Body datos: Map<String, String>): Response<AuthResponse>
 
@@ -150,7 +161,7 @@ interface ApiInterface {
     @POST("api/auth/recuperar")
     suspend fun recuperarContrasena(@Body datos: Map<String, String>): Response<AuthResponse>
 
-    // --- SOCIAL Y AMIGOS ---
+    // --- SOCIAL Y AMIGOS (RF 12 / RF 13) ---
     @GET("api/social/perfil/{usuarioId}")
     suspend fun obtenerPerfilPublico(
         @Header("Authorization") token: String,
@@ -187,10 +198,14 @@ interface ApiInterface {
         @Body cuerpo: Map<String, String>
     ): Response<Any>
 
-    // CONEXION A LA API EN LA NUBE (HTTPS)
+    // Conexión con la API desplegada en Render bajo HTTPS (RNF 2 / RNF 7)
     companion object {
         const val BASE_URL = "https://deportea-match-backend.onrender.com/"
 
+        /**
+         * Construye una instancia configurada de {@link ApiInterface} con tiempos de espera ampliados
+         * para tolerar el arranque en frío del servidor cloud.
+         */
         fun create(): ApiInterface {
             val client = OkHttpClient.Builder()
                 .connectTimeout(60, java.util.concurrent.TimeUnit.SECONDS)

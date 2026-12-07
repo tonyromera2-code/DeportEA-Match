@@ -22,6 +22,11 @@ import com.example.deporteamatchfrontend.ui.components.SelectorDeportesConNivel
 import com.example.deporteamatchfrontend.ui.components.calcularNivelGlobal
 import com.example.deporteamatchfrontend.ui.components.formatearDeportesABiografia
 
+/**
+ * Pantalla de registro de usuario en dos fases:
+ * 1. Formulario de alta con selección de deportes y nivel 0-10.
+ * 2. Verificación de correo electrónico mediante código de 6 dígitos.
+ */
 @Composable
 fun RegistroScreen(
     authViewModel: AuthViewModel,

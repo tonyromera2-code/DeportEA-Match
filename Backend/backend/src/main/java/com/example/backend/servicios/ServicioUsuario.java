@@ -7,7 +7,6 @@ import com.example.backend.entidades.Usuario;
 import com.example.backend.entidades.Valoracion;
 import com.example.backend.repositorios.*;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -15,6 +14,15 @@ import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.*;
 
+/**
+ * Servicio encargado de la gestión del perfil socio-deportivo, fotografía en formato LOB,
+ * cálculo de estadísticas personales, recopilación de avisos y eliminación en cascada.
+ *
+ * @see "RF2 Gestión de Perfil"
+ * @see "RF9 Historial y Estadísticas"
+ * @see "RF10 Notificaciones"
+ * @see "RN7 Eliminación en Cascada"
+ */
 @Service
 public class ServicioUsuario {
 
@@ -36,9 +44,6 @@ public class ServicioUsuario {
     private RepositorioComentario repositorioComentario;
 
     @Autowired
-    private PasswordEncoder passwordEncoder;
-
-    @Autowired
     private RepositorioAmistad repositorioAmistad;
 
     @Autowired
@@ -48,34 +53,7 @@ public class ServicioUsuario {
         return LocalDateTime.now(ZONA_HORARIA);
     }
 
-    // --- 1. MÉTODOS CRUD BÁSICOS ---
-
-    public List<Usuario> listarUsuarios() {
-        return repositorioUsuario.findAll();
-    }
-
-    public Optional<Usuario> buscarPorId(Long id) {
-        return repositorioUsuario.findById(id);
-    }
-
-    public Usuario guardarUsuario(Usuario usuario) {
-        if (usuario.getContrasena() != null && !usuario.getContrasena().startsWith("$2a$")) {
-            usuario.setContrasena(passwordEncoder.encode(usuario.getContrasena()));
-        }
-        if (usuario.getFechaRegistro() == null) {
-            usuario.setFechaRegistro(ahoraMadrid());
-        }
-        if (usuario.getEstadoCuenta() == null || usuario.getEstadoCuenta().isEmpty()) {
-            usuario.setEstadoCuenta("ACTIVA");
-        }
-        return repositorioUsuario.save(usuario);
-    }
-
-    public void eliminarUsuario(Long id) {
-        repositorioUsuario.deleteById(id);
-    }
-
-    // --- 2. MÉTODOS DE BÚSQUEDAS AVANZADAS ---
+    // --- 1. BÚSQUEDAS DE CONSULTA ---
 
     public Optional<Usuario> buscarPorCorreo(String correo) {
         return repositorioUsuario.findByCorreo(correo);
@@ -101,7 +79,8 @@ public class ServicioUsuario {
         return repositorioUsuario.findByRol(rol);
     }
 
-    // --- 3. MÉTODOS PARA PERFIL AUTENTICADO Y ESTADÍSTICAS ---
+    // --- 2. PERFIL AUTENTICADO, ESTADÍSTICAS Y BORRADO EN CASCADA ---
+
     @Transactional(readOnly = true)
     public Map<String, Object> obtenerPerfilPorCorreo(String correo) {
         Usuario usuario = repositorioUsuario.findByCorreo(correo)
@@ -109,6 +88,13 @@ public class ServicioUsuario {
         return construirRespuestaPerfil(usuario);
     }
 
+    /**
+     * Actualiza los datos editables del perfil y decodifica la imagen Base64 para almacenarla como LOB (RF 2 / CU 02).
+     *
+     * @param correo correo del usuario autenticado
+     * @param datos  mapa con los campos modificados desde la interfaz
+     * @return representación actualizada del perfil
+     */
     @Transactional
     public Map<String, Object> actualizarPerfil(String correo, Map<String, Object> datos) {
         Usuario usuario = repositorioUsuario.findByCorreo(correo)
@@ -137,6 +123,12 @@ public class ServicioUsuario {
         return construirRespuestaPerfil(actualizado);
     }
 
+    /**
+     * Elimina de forma permanente la cuenta del usuario autenticado junto con todos sus registros
+     * dependientes para mantener la integridad referencial en MySQL (RF 2 / RN 7).
+     *
+     * @param correo correo del titular de la cuenta
+     */
     @Transactional
     public void eliminarMiPerfil(String correo) {
         Usuario usuario = repositorioUsuario.findByCorreo(correo)
@@ -172,6 +164,12 @@ public class ServicioUsuario {
         repositorioUsuario.delete(usuario);
     }
 
+    /**
+     * Calcula las estadísticas personales y construye la lista de notificaciones del usuario (RF 9 / RF 10 / CU 08).
+     *
+     * @param correo correo del usuario autenticado
+     * @return mapa con contadores, valoración media, reseñas recibidas y notificaciones
+     */
     @Transactional(readOnly = true)
     public Map<String, Object> obtenerEstadisticas(String correo) {
         Usuario usuario = repositorioUsuario.findByCorreo(correo)
@@ -203,8 +201,6 @@ public class ServicioUsuario {
         }
 
         List<Map<String, Object>> listaValoraciones = new ArrayList<>();
-
-
         for (Valoracion v : valoraciones) {
             Map<String, Object> item = new HashMap<>();
             item.put("id", v.getId());

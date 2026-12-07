@@ -3,6 +3,15 @@ package com.example.backend.entidades;
 import jakarta.persistence.*;
 import java.time.LocalDateTime;
 
+/**
+ * Entidad JPA intermedia que vincula a un usuario participante con un evento.
+ * Incorpora una restricción de unicidad sobre (id_usuario, id_evento) para impedir
+ * solicitudes duplicadas y soporta el flujo de aprobación por el organizador.
+ *
+ * @see "OET2 Persistencia Relacional"
+ * @see "RF5 Gestión de Reservas"
+ * @see "RN9 Admisión por el Organizador"
+ */
 @Entity
 @Table(
         name = "reservas",
@@ -14,27 +23,34 @@ public class Reserva {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    // Estados posibles: PENDIENTE, ACTIVA, RECHAZADA, CANCELADA
     @Column(nullable = false, length = 50)
-    private String estado; // ACTIVA, CANCELADA
+    private String estado;
 
     @Column(name = "fecha_reserva", nullable = false)
     private LocalDateTime fechaReserva = LocalDateTime.now();
 
-    // Relación Many-to-One con Usuario (El usuario que hace la reserva)
     @ManyToOne(fetch = FetchType.EAGER)
     @JoinColumn(name = "id_usuario", nullable = false)
     private Usuario usuario;
 
-    // Relación Many-to-One con Evento (El evento reservado)
     @ManyToOne(fetch = FetchType.EAGER)
     @JoinColumn(name = "id_evento", nullable = false)
     private Evento evento;
 
-    // Constructor vacío obligatorio por JPA/Hibernate
+    /**
+     * Constructor vacío obligatorio para JPA/Hibernate.
+     */
     public Reserva() {
     }
 
-    // Constructor con parámetros principales
+    /**
+     * Crea una reserva asociando un usuario a un evento concreto.
+     *
+     * @param estado  estado inicial de la inscripción
+     * @param usuario deportista que solicita la plaza
+     * @param evento  actividad seleccionada
+     */
     public Reserva(String estado, Usuario usuario, Evento evento) {
         this.estado = estado;
         this.usuario = usuario;
@@ -42,7 +58,6 @@ public class Reserva {
         this.fechaReserva = LocalDateTime.now();
     }
 
-    // Getters y Setters
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }
 

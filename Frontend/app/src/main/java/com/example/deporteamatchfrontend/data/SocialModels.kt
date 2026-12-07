@@ -2,6 +2,13 @@ package com.example.deporteamatchfrontend.data
 
 import com.google.gson.annotations.SerializedName
 
+/**
+ * DTO con la información pública de otro deportista, su relación de amistad
+ * respecto al usuario actual y los mensajes de su muro si son amigos.
+ *
+ * @see "RF12 Red Social de Deportistas y Gestión de Amistades"
+ * @see "RF13 Muro Social Privado entre Amigos"
+ */
 data class PerfilPublico(
     @SerializedName("id")
     val id: Long? = null,
@@ -33,6 +40,11 @@ data class PerfilPublico(
     val mensajesMuro: List<MensajeMuro>? = null
 )
 
+/**
+ * Representa una publicación escrita en el muro personal de un amigo.
+ *
+ * @see "RF13 Muro Social Privado entre Amigos"
+ */
 data class MensajeMuro(
     @SerializedName("id")
     val id: Long? = null,
@@ -46,6 +58,11 @@ data class MensajeMuro(
     val fecha: String? = null
 )
 
+/**
+ * Datos resumidos de un contacto para mostrar en las listas de amigos y peticiones pendientes.
+ *
+ * @see "RF12 Red Social de Deportistas y Gestión de Amistades"
+ */
 data class ResumenAmistad(
     @SerializedName("amistadId")
     val amistadId: Long? = null,
@@ -59,6 +76,11 @@ data class ResumenAmistad(
     val biografia: String? = null
 )
 
+/**
+ * Respuesta combinada con las solicitudes de amistad recibidas y los amigos confirmados.
+ *
+ * @see "RF12 Red Social de Deportistas y Gestión de Amistades"
+ */
 data class ListaAmigosResponse(
     @SerializedName("solicitudesRecibidas")
     val solicitudesRecibidas: List<ResumenAmistad>? = null,

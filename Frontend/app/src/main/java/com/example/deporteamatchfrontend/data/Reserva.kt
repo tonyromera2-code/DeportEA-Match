@@ -2,6 +2,13 @@ package com.example.deporteamatchfrontend.data
 
 import com.google.gson.annotations.SerializedName
 
+/**
+ * Modelo de datos que representa la solicitud o inscripción de un participante en un evento.
+ *
+ * @see "RF5 Gestión de Reservas"
+ * @see "RN9 Admisión por el Organizador"
+ * @see "CU03 Buscar e Inscribirse a Evento"
+ */
 data class Reserva(
     @SerializedName("estado")
     val estado: String? = null,
@@ -14,6 +21,9 @@ data class Reserva(
     @SerializedName("usuario")
     val usuario: Usuario? = null
 ) {
+    /**
+     * Datos del evento asociados dentro del objeto reserva devuelto por la API.
+     */
     data class Evento(
         @SerializedName("actividad")
         val actividad: String? = null,
@@ -37,6 +47,9 @@ data class Reserva(
         val vacantes: Int? = null
     )
 
+    /**
+     * Resumen del deportista que solicita o tiene confirmada la plaza.
+     */
     data class Usuario(
         @SerializedName("correo")
         val correo: String? = null,

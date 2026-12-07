@@ -38,13 +38,33 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import java.time.LocalDateTime
+import java.time.ZoneId
 import java.util.Locale
 
+/**
+ * Pantalla con la ficha completa de un evento: datos generales, mapa del punto de encuentro,
+ * gestión de solicitudes y reservas, tablón de comentarios y valoraciones post-evento.
+ *
+ * @see "RF5 Gestión de Reservas"
+ * @see "RF6 Geolocalización y Mapas"
+ * @see "RF7 Comunicación Interna"
+ * @see "RF8 Sistema de Valoración"
+ * @see "RF11 Sistema de Denuncias y Moderación"
+ * @see "RN6 Valoraciones a Posteriori"
+ * @see "RN9 Admisión por el Organizador"
+ * @see "RN11 Validación de Participación Real en Valoraciones"
+ * @see "CU05 Localizar Evento en Mapa"
+ * @see "CU06 Publicar Comentario"
+ * @see "CU07 Valorar/Denunciar al Usuario"
+ */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun DetalleEventoScreen(
     eventosViewModel: EventosViewModel,
     notificaciones: List<String> = emptyList(),
+    notificacionesLeidas: Set<String> = emptySet(),
+    onMarcarNotificacionLeida: ((String) -> Unit)? = null,
+    onMarcarTodasLeidas: (() -> Unit)? = null,
     irAComentarios: Boolean = false,
     onPulsarNotificacion: ((String) -> Unit)? = null,
     onVerPerfilUsuario: ((Long) -> Unit)? = null,
@@ -68,13 +88,39 @@ fun DetalleEventoScreen(
         evento.organizador ?: todosEventos.find { it.id == eventoId }?.organizador
     }
 
-    val eventoYaComenzo = remember(evento.fechaEvento) {
-        try {
-            if (!evento.fechaEvento.isNullOrBlank()) {
-                LocalDateTime.now().isAfter(LocalDateTime.parse(evento.fechaEvento))
-            } else false
-        } catch (_: Exception) {
-            false
+    // Comprobamos en hora peninsular si la actividad ya ha empezado (RNF 8)
+    val eventoYaComenzo = remember(evento.fechaEvento, evento.estado) {
+        if (evento.estado.equals("COMPLETADO", ignoreCase = true) ||
+            evento.estado.equals("CANCELADO", ignoreCase = true)
+        ) {
+            true
+        } else {
+            try {
+                if (!evento.fechaEvento.isNullOrBlank()) {
+                    LocalDateTime.now(ZoneId.of("Europe/Madrid"))
+                        .isAfter(LocalDateTime.parse(evento.fechaEvento))
+                } else false
+            } catch (_: Exception) {
+                false
+            }
+        }
+    }
+
+    // Comprobamos si ya ha pasado la hora de inicio más la duración estimada (RN 6)
+    val eventoYaFinalizo = remember(evento.fechaEvento, evento.duracion, evento.estado) {
+        if (evento.estado.equals("COMPLETADO", ignoreCase = true)) {
+            true
+        } else {
+            try {
+                if (!evento.fechaEvento.isNullOrBlank()) {
+                    val inicio = LocalDateTime.parse(evento.fechaEvento)
+                    val duracionMin = (evento.duracion ?: 60).toLong()
+                    LocalDateTime.now(ZoneId.of("Europe/Madrid"))
+                        .isAfter(inicio.plusMinutes(duracionMin))
+                } else false
+            } catch (_: Exception) {
+                false
+            }
         }
     }
 
@@ -85,6 +131,7 @@ fun DetalleEventoScreen(
     var notaValoracion by remember { mutableStateOf("") }
     var marcarDenuncia by remember { mutableStateOf(false) }
 
+    // Refresco periódico de participantes y mensajes mientras la pantalla está abierta
     LaunchedEffect(eventoId) {
         eventosViewModel.limpiarMensajes()
         while (true) {
@@ -93,6 +140,7 @@ fun DetalleEventoScreen(
         }
     }
 
+    // Si venimos desde una notificación de comentario, bajamos directo al tablón
     LaunchedEffect(eventoId, irAComentarios, comentarios.size) {
         if (irAComentarios) {
             delay(200)
@@ -104,6 +152,7 @@ fun DetalleEventoScreen(
     var coordenadas by remember { mutableStateOf(LatLng(38.1075, -1.8636)) }
     var mapaDisponible by remember { mutableStateOf(true) }
 
+    // Geocodificación de la dirección del evento para colocar el marcador en Google Maps (CU 05)
     LaunchedEffect(evento.ubicacion) {
         withContext(Dispatchers.IO) {
             try {
@@ -125,6 +174,9 @@ fun DetalleEventoScreen(
     val solicitudPendiente = miReserva?.estado == "PENDIENTE"
     val solicitudRechazada = miReserva?.estado == "RECHAZADA"
 
+    // RN 6 y RN 11: solo puede valorar o denunciar quien haya organizado o asistido con reserva activa
+    val puedeValorar = eventoYaFinalizo && (esOrganizador || yaInscritoActivo)
+
     val pendientesAprobacion = participantes.filter { it.estado == "PENDIENTE" }
     val activos = participantes.filter { it.estado == "ACTIVA" }
 
@@ -133,6 +185,9 @@ fun DetalleEventoScreen(
             DeportEATopBar(
                 titulo = evento.titulo ?: "Detalle",
                 notificaciones = notificaciones,
+                notificacionesLeidas = notificacionesLeidas,
+                onMarcarNotificacionLeida = onMarcarNotificacionLeida,
+                onMarcarTodasLeidas = onMarcarTodasLeidas,
                 onPulsarNotificacion = onPulsarNotificacion,
                 navigateBack = onVolver,
                 acciones = {
@@ -180,9 +235,15 @@ fun DetalleEventoScreen(
 
             Card(modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    val estadoMostrado = when {
+                        evento.estado.equals("CANCELADO", ignoreCase = true) -> "CANCELADO"
+                        eventoYaFinalizo -> "FINALIZADO"
+                        eventoYaComenzo -> "EN CURSO"
+                        else -> evento.estado ?: "ACTIVO"
+                    }
                     Text("Actividad: ${evento.actividad} · Nivel: ${evento.nivelExigido}", fontWeight = FontWeight.Bold)
                     Text("Fecha: ${evento.fechaEvento?.replace("T", " ")} (${evento.duracion} min)")
-                    Text("Plazas disponibles: ${evento.vacantes} · Estado: ${if (eventoYaComenzo) "INICIADO / FINALIZADO" else evento.estado}")
+                    Text("Plazas disponibles: ${evento.vacantes} · Estado: $estadoMostrado")
 
                     val nombreOrganizador = organizadorReal?.nombre?.takeIf { it.isNotBlank() } ?: "Organizador"
                     Row(
@@ -247,14 +308,17 @@ fun DetalleEventoScreen(
                 Text(mensajeError!!, color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold)
             }
 
-            // --- ACCIONES DEL PARTICIPANTE O DEL ORGANIZADOR ---
+            // --- ACCIONES DEL PARTICIPANTE O DEL ORGANIZADOR (RF 5 / RN 3 / RN 4 / RN 9) ---
             if (eventoYaComenzo) {
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
                 ) {
                     Text(
-                        text = "Este evento ya ha comenzado o finalizado. No se admiten inscripciones ni cancelaciones.",
+                        text = if (eventoYaFinalizo)
+                            "Este evento ya ha finalizado. No se admiten inscripciones ni cancelaciones."
+                        else
+                            "Este evento ya ha comenzado y está en curso. No se admiten inscripciones ni cancelaciones.",
                         style = MaterialTheme.typography.bodySmall,
                         modifier = Modifier.padding(12.dp)
                     )
@@ -331,7 +395,7 @@ fun DetalleEventoScreen(
                 }
             }
 
-            // --- PANEL DE APROBACIÓN PARA EL ORGANIZADOR ---
+            // --- PANEL DE APROBACIÓN PARA EL ORGANIZADOR (RN 9) ---
             if (esOrganizador && evento.estado == "ACTIVO" && !eventoYaComenzo) {
                 HorizontalDivider()
                 Text(
@@ -412,15 +476,15 @@ fun DetalleEventoScreen(
                 }
             }
 
-            // --- LISTA DE PARTICIPANTES CONFIRMADOS ---
+            // --- LISTA DE PARTICIPANTES CONFIRMADOS Y VALORACIONES POST-EVENTO ---
             Text(
                 text = "Participantes confirmados (${activos.size})",
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold
             )
-            if (!eventoYaComenzo) {
+            if (!eventoYaFinalizo && (esOrganizador || yaInscritoActivo)) {
                 Text(
-                    text = "Podrás valorar o reportar a los asistentes una vez que se haya celebrado el evento.",
+                    text = "Podrás valorar o reportar a los asistentes una vez que haya finalizado el evento.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -461,7 +525,7 @@ fun DetalleEventoScreen(
                                     )
                                 }
                             }
-                            if (eventoYaComenzo && u.id != eventosViewModel.usuarioActualId) {
+                            if (puedeValorar && u.id != eventosViewModel.usuarioActualId) {
                                 TextButton(onClick = {
                                     usuarioAValorarId = u.id
                                     usuarioAValorarNombre = nombreParticipante
@@ -477,7 +541,7 @@ fun DetalleEventoScreen(
                 }
             }
 
-            if (eventoYaComenzo && !esOrganizador && organizadorReal?.id != null) {
+            if (puedeValorar && !esOrganizador && organizadorReal?.id != null) {
                 TextButton(onClick = {
                     usuarioAValorarId = organizadorReal.id
                     usuarioAValorarNombre = organizadorReal.nombre?.takeIf { it.isNotBlank() } ?: "Organizador"
@@ -491,6 +555,7 @@ fun DetalleEventoScreen(
 
             HorizontalDivider()
 
+            // --- TABLÓN DE COMENTARIOS INTERNO (RF 7 / CU 06) ---
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -571,6 +636,7 @@ fun DetalleEventoScreen(
         }
     }
 
+    // Diálogo modal para puntuar de 1 a 5 estrellas o emitir denuncia (RF 8 / RF 11 / CU 07)
     if (usuarioAValorarId != null) {
         AlertDialog(
             onDismissRequest = { usuarioAValorarId = null },
@@ -593,7 +659,12 @@ fun DetalleEventoScreen(
                     OutlinedTextField(
                         value = notaValoracion,
                         onValueChange = { notaValoracion = it },
-                        label = { Text("Comentario sobre su compromiso") },
+                        label = {
+                            Text(
+                                if (marcarDenuncia) "Motivo de la denuncia *"
+                                else "Comentario sobre su compromiso"
+                            )
+                        },
                         modifier = Modifier.fillMaxWidth()
                     )
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -603,16 +674,19 @@ fun DetalleEventoScreen(
                 }
             },
             confirmButton = {
-                Button(onClick = {
-                    eventosViewModel.emitirValoracion(
-                        evaluadoId = usuarioAValorarId!!,
-                        eventoId = eventoId,
-                        puntuacion = estrellas,
-                        nota = notaValoracion,
-                        esDenuncia = marcarDenuncia
-                    )
-                    usuarioAValorarId = null
-                }) {
+                Button(
+                    enabled = !cargando && (!marcarDenuncia || notaValoracion.isNotBlank()),
+                    onClick = {
+                        eventosViewModel.emitirValoracion(
+                            evaluadoId = usuarioAValorarId!!,
+                            eventoId = eventoId,
+                            puntuacion = estrellas,
+                            nota = notaValoracion,
+                            esDenuncia = marcarDenuncia
+                        )
+                        usuarioAValorarId = null
+                    }
+                ) {
                     Text("Enviar")
                 }
             },

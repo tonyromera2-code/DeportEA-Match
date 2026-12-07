@@ -14,6 +14,17 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import org.json.JSONObject
 
+/**
+ * ViewModel encargado del estado de los eventos, el filtrado de búsqueda,
+ * el ciclo de reservas y el tablón de comentarios y valoraciones.
+ *
+ * @see "RNF6 Mantenibilidad (MVVM)"
+ * @see "RF3 Creación de Eventos"
+ * @see "RF4 Búsqueda y Matchmaking"
+ * @see "RF5 Gestión de Reservas"
+ * @see "RF7 Comunicación Interna"
+ * @see "RF8 Sistema de Valoración"
+ */
 class EventosViewModel(application: Application) : AndroidViewModel(application) {
 
     private val repository = ApiRepository(application)
@@ -57,7 +68,9 @@ class EventosViewModel(application: Application) : AndroidViewModel(application)
         _mensajeError.value = null
     }
 
-    // --- BÚSQUEDA Y MATCHMAKING (RF 4 / CU 03) ---
+    /**
+     * Descarga el catálogo de eventos activos filtrando por actividad, zona, nivel o plazas (RF 4 / CU 03).
+     */
     fun cargarEventosFiltrados(
         actividad: String? = null,
         ubicacion: String? = null,
@@ -87,7 +100,9 @@ class EventosViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
-    // --- MIS EVENTOS Y RESERVAS (RF 3 / RF 5 / RF 9) ---
+    /**
+     * Carga tanto los eventos creados por el usuario como sus reservas y solicitudes (RF 3 / RF 5 / RF 9).
+     */
     fun cargarMisActividades() {
         viewModelScope.launch {
             _cargando.value = true
@@ -108,7 +123,9 @@ class EventosViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
-    // --- CREAR Y EDITAR EVENTO (RF 3 / RN 3 / CU 04) ---
+    /**
+     * Publica un evento nuevo exigiendo al menos 1 plaza libre inicial (RF 3 / CU 04).
+     */
     fun crearEvento(
         titulo: String,
         actividad: String,
@@ -144,6 +161,7 @@ class EventosViewModel(application: Application) : AndroidViewModel(application)
                 if (res.isSuccessful) {
                     _mensajeExito.value = "Evento publicado correctamente"
                     cargarEventosFiltrados()
+                    cargarMisActividades()
                     onExito()
                 } else {
                     _mensajeError.value = extraerError(res.errorBody()?.string(), "Error al crear el evento")
@@ -156,6 +174,10 @@ class EventosViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
+    /**
+     * Actualiza un evento existente permitiendo 0 plazas libres si ya completó su aforo,
+     * bloqueando únicamente valores negativos (RF 3 / RN 3 / CU 04).
+     */
     fun modificarEvento(
         eventoId: Long,
         titulo: String,
@@ -167,8 +189,13 @@ class EventosViewModel(application: Application) : AndroidViewModel(application)
         duracionTexto: String,
         onExito: () -> Unit
     ) {
-        val vacantes = vacantesTexto.toIntOrNull() ?: 1
+        val vacantes = vacantesTexto.toIntOrNull()
         val duracion = duracionTexto.toIntOrNull() ?: 60
+        if (titulo.isBlank() || actividad.isBlank() || ubicacion.isBlank() || fechaEvento.isBlank() || vacantes == null || vacantes < 0) {
+            _mensajeError.value = "Rellena todos los campos obligatorios correctamente"
+            return
+        }
+
         viewModelScope.launch {
             _cargando.value = true
             limpiarMensajes()
@@ -188,6 +215,7 @@ class EventosViewModel(application: Application) : AndroidViewModel(application)
                     _eventoSeleccionado.value = res.body()
                     _mensajeExito.value = "Evento actualizado y aviso enviado"
                     cargarEventosFiltrados()
+                    cargarMisActividades()
                     onExito()
                 } else {
                     _mensajeError.value = extraerError(res.errorBody()?.string(), "No se pudo modificar el evento")
@@ -200,6 +228,9 @@ class EventosViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
+    /**
+     * Cancela un evento organizado por el usuario actual (RN 3 / RN 4).
+     */
     fun cancelarEvento(eventoId: Long) {
         viewModelScope.launch {
             _cargando.value = true
@@ -222,7 +253,9 @@ class EventosViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
-    // --- DETALLE, PARTICIPANTES Y COMENTARIOS (CU 03 / CU 06) ---
+    /**
+     * Refresca la lista de inscritos/solicitudes y los comentarios del evento abierto (CU 03 / CU 06).
+     */
     fun cargarDetalleEvento(eventoId: Long) {
         viewModelScope.launch {
             try {
@@ -240,6 +273,9 @@ class EventosViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
+    /**
+     * Envía una solicitud de inscripción que queda pendiente de aprobación por el organizador (RF 5 / RN 9).
+     */
     fun inscribirseEvento(eventoId: Long) {
         viewModelScope.launch {
             _cargando.value = true
@@ -261,6 +297,9 @@ class EventosViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
+    /**
+     * Aprueba una solicitud pendiente y descuenta una vacante en pantalla (RN 1 / RN 9).
+     */
     fun aceptarSolicitud(reservaId: Long, eventoId: Long) {
         viewModelScope.launch {
             _cargando.value = true
@@ -287,6 +326,9 @@ class EventosViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
+    /**
+     * Rechaza una solicitud pendiente sin modificar las vacantes del evento (RN 9).
+     */
     fun rechazarSolicitud(reservaId: Long, eventoId: Long) {
         viewModelScope.launch {
             _cargando.value = true
@@ -307,6 +349,9 @@ class EventosViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
+    /**
+     * Cancela una reserva confirmada (si cumple el margen de 2 horas) o retira una solicitud pendiente (RN 4).
+     */
     fun cancelarReserva(eventoId: Long, estabaActiva: Boolean) {
         viewModelScope.launch {
             _cargando.value = true
@@ -335,6 +380,9 @@ class EventosViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
+    /**
+     * Publica un mensaje en el tablón del evento y lo añade al estado local (RF 7 / CU 06).
+     */
     fun publicarComentario(eventoId: Long, texto: String) {
         if (texto.isBlank()) return
         viewModelScope.launch {
@@ -355,7 +403,9 @@ class EventosViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
-    // --- VALORACIONES Y DENUNCIAS (RF 8 / RF 11 / CU 07) ---
+    /**
+     * Envía una puntuación post-evento y, si procede, registra una denuncia formal (RF 8 / RF 11 / CU 07).
+     */
     fun emitirValoracion(
         evaluadoId: Long,
         eventoId: Long,

@@ -43,6 +43,7 @@ import java.text.Normalizer
 import java.time.Instant
 import java.time.LocalDateTime
 import java.time.LocalTime
+import java.time.ZoneId
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -74,12 +75,21 @@ private fun construirUbicacionEnriquecida(textoUsuario: String, dir: Address): S
     return if (faltantes.isEmpty()) base else "$base, ${faltantes.joinToString(", ")}"
 }
 
+/**
+ * Pantalla dual para la publicación de nuevos encuentros y la edición de eventos
+ * existentes, integrando catálogo por categorías, selector de nivel 0-10,
+ * DatePicker/TimePicker y mapa interactivo de Google Maps con Geocoder.
+ */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun CrearEditarEventoScreen(
     eventosViewModel: EventosViewModel,
     eventoEditar: Evento? = null,
     notificaciones: List<String> = emptyList(),
+    notificacionesLeidas: Set<String> = emptySet(),
+    onMarcarNotificacionLeida: ((String) -> Unit)? = null,
+    onMarcarTodasLeidas: (() -> Unit)? = null,
+    onPulsarNotificacion: ((String) -> Unit)? = null,
     onVolver: () -> Unit
 ) {
     val cargando by eventosViewModel.cargando.collectAsState()
@@ -117,10 +127,10 @@ fun CrearEditarEventoScreen(
             if (!eventoEditar?.fechaEvento.isNullOrBlank()) {
                 LocalDateTime.parse(eventoEditar!!.fechaEvento)
             } else {
-                LocalDateTime.now().plusDays(1).withHour(18).withMinute(0).withSecond(0)
+                LocalDateTime.now(ZoneId.of("Europe/Madrid")).plusDays(1).withHour(18).withMinute(0).withSecond(0)
             }
         } catch (_: Exception) {
-            LocalDateTime.now().plusDays(1).withHour(18).withMinute(0).withSecond(0)
+            LocalDateTime.now(ZoneId.of("Europe/Madrid")).plusDays(1).withHour(18).withMinute(0).withSecond(0)
         }
     }
 
@@ -142,9 +152,9 @@ fun CrearEditarEventoScreen(
     var mostrarDatePicker by remember { mutableStateOf(false) }
     var mostrarTimePicker by remember { mutableStateOf(false) }
 
-    var coordenadasPin by remember { mutableStateOf(LatLng(38.1075, -1.8636)) }
+    var coordenadasPin by remember { mutableStateOf(LatLng(40.4168, -3.7038)) }
     val cameraState = rememberCameraPositionState {
-        position = CameraPosition.fromLatLngZoom(coordenadasPin, 14f)
+        position = CameraPosition.fromLatLngZoom(coordenadasPin, 6f)
     }
     val markerState = rememberMarkerState(position = coordenadasPin)
 
@@ -189,6 +199,10 @@ fun CrearEditarEventoScreen(
             DeportEATopBar(
                 titulo = if (eventoEditar == null) "Publicar Evento" else "Editar Evento",
                 notificaciones = notificaciones,
+                notificacionesLeidas = notificacionesLeidas,
+                onMarcarNotificacionLeida = onMarcarNotificacionLeida,
+                onMarcarTodasLeidas = onMarcarTodasLeidas,
+                onPulsarNotificacion = onPulsarNotificacion,
                 navigateBack = {
                     eventosViewModel.limpiarMensajes()
                     onVolver()
@@ -443,7 +457,7 @@ fun CrearEditarEventoScreen(
                     ubicacionEnriquecidaAuto = null
                 },
                 label = { Text("Punto de encuentro (escribe o marca en el mapa) *") },
-                placeholder = { Text("Ej. Barranda, Fuentes del Marqués, Pabellón...") },
+                placeholder = { Text("Ej. Polideportivo Municipal, Parque Central, Calle Mayor...") },
                 singleLine = true,
                 trailingIcon = {
                     IconButton(onClick = {
@@ -473,7 +487,7 @@ fun CrearEditarEventoScreen(
             )
 
             Text(
-                text = "Pulsa sobre cualquier punto del mapa para fijar la ubicación (se detectarán municipio, pedanía, CP y región):",
+                text = "Pulsa sobre cualquier punto del mapa para fijar la ubicación (se detectarán municipio, zona, CP y región):",
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )

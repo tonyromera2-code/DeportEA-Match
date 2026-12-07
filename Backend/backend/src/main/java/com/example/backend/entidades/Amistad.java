@@ -3,6 +3,12 @@ package com.example.backend.entidades;
 import jakarta.persistence.*;
 import java.time.LocalDateTime;
 
+/**
+ * Entidad JPA que modela el vínculo de amistad entre dos deportistas de la plataforma.
+ * Evita solicitudes duplicadas en el mismo sentido mediante restricción única en BD.
+ *
+ * @see "RF12 Red Social de Deportistas y Gestión de Amistades"
+ */
 @Entity
 @Table(
         name = "amistades",
@@ -22,12 +28,16 @@ public class Amistad {
     @JoinColumn(name = "id_receptor", nullable = false)
     private Usuario receptor;
 
+    // Estados posibles: PENDIENTE, ACEPTADA
     @Column(nullable = false, length = 30)
-    private String estado = "PENDIENTE"; // PENDIENTE, ACEPTADA
+    private String estado = "PENDIENTE";
 
     @Column(name = "fecha_solicitud", nullable = false)
     private LocalDateTime fechaSolicitud = LocalDateTime.now();
 
+    /**
+     * Constructor vacío requerido por JPA.
+     */
     public Amistad() {}
 
     public Long getId() { return id; }
