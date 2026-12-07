@@ -14,6 +14,8 @@ public interface RepositorioAmistad extends JpaRepository<Amistad, Long> {
 
     List<Amistad> findByReceptorIdAndEstado(Long receptorId, String estado);
 
+    List<Amistad> findBySolicitanteIdAndEstado(Long solicitanteId, String estado);
+
     @Query("SELECT a FROM Amistad a WHERE (a.solicitante.id = :uid OR a.receptor.id = :uid) AND a.estado = 'ACEPTADA'")
     List<Amistad> buscarAmigosAceptados(@Param("uid") Long uid);
 }

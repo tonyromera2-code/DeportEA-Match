@@ -197,6 +197,7 @@ public class ServicioUsuario {
 
         List<Map<String, Object>> listaValoraciones = new ArrayList<>();
 
+
         for (Valoracion v : valoraciones) {
             Map<String, Object> item = new HashMap<>();
             item.put("id", v.getId());
@@ -238,7 +239,6 @@ public class ServicioUsuario {
 
         for (Evento evCreado : creados) {
             if ("ACTIVO".equalsIgnoreCase(evCreado.getEstado())) {
-                // Notificar al organizador si hay solicitudes pendientes de aprobar
                 List<Reserva> reservasEvento = repositorioReserva.findByEventoId(evCreado.getId());
                 for (Reserva resEv : reservasEvento) {
                     if ("PENDIENTE".equalsIgnoreCase(resEv.getEstado()) && resEv.getUsuario() != null) {
@@ -259,6 +259,12 @@ public class ServicioUsuario {
 
         for (var sol : repositorioAmistad.findByReceptorIdAndEstado(usuario.getId(), "PENDIENTE")) {
             notificaciones.add("🤝 Solicitud de amistad de " + sol.getSolicitante().getNombre());
+        }
+
+        for (var aceptada : repositorioAmistad.findBySolicitanteIdAndEstado(usuario.getId(), "ACEPTADA")) {
+            if (aceptada.getReceptor() != null) {
+                notificaciones.add("🤝 " + aceptada.getReceptor().getNombre() + " ha aceptado tu solicitud de amistad");
+            }
         }
 
         Map<String, Object> resumen = new HashMap<>();

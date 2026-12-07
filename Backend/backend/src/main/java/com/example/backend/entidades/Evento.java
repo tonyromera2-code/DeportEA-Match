@@ -30,7 +30,7 @@ public class Evento {
     private LocalDateTime fechaEvento;
 
     @Column(nullable = false)
-    private Integer duracion; // Duración estimada en minutos
+    private Integer duracion; // DuraciÃ³n estimada en minutos
 
     @Column(nullable = false, length = 50)
     private String estado; // ACTIVO, COMPLETADO, CANCELADO
@@ -38,16 +38,16 @@ public class Evento {
     @Column(name = "aviso_cambio")
     private String avisoCambio;
 
-    // Relación Many-to-One: Un evento es organizado por un único usuario
+    // RelaciÃ³n Many-to-One: Un evento es organizado por un Ãºnico usuario
     @ManyToOne(fetch = FetchType.EAGER)
     @JoinColumn(name = "id_organizador", nullable = false)
     private Usuario organizador;
 
-    // Constructor vacío obligatorio por JPA/Hibernate
+    // Constructor vacÃ­o obligatorio por JPA/Hibernate
     public Evento() {
     }
 
-    // Constructor con parámetros principales
+    // Constructor con parÃ¡metros principales
     public Evento(String titulo, String actividad, String nivelExigido, Integer vacantes, String ubicacion, LocalDateTime fechaEvento, Integer duracion, String estado, Usuario organizador) {
         this.titulo = titulo;
         this.actividad = actividad;

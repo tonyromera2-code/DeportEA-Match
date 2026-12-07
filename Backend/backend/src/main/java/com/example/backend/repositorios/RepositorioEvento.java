@@ -1,9 +1,7 @@
 package com.example.backend.repositorios;
 
 import com.example.backend.entidades.Evento;
-import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
-import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
@@ -31,7 +29,6 @@ public interface RepositorioEvento extends JpaRepository<Evento, Long> {
 
     List<Evento> findByEstadoAndFechaEventoAfterOrderByFechaEventoAsc(String estado, LocalDateTime fechaActual);
 
-    @Lock(LockModeType.PESSIMISTIC_WRITE)
-    @Query("SELECT e FROM Evento e WHERE e.id = :id")
+    @Query(value = "SELECT * FROM eventos WHERE id = :id FOR UPDATE", nativeQuery = true)
     Optional<Evento> findByIdConBloqueo(@Param("id") Long id);
 }
