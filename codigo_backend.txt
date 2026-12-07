@@ -1868,11 +1868,14 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.List;
 import java.util.Optional;
 
 @Service
 public class ServicioEvento {
+
+    public static final ZoneId ZONA_HORARIA = ZoneId.of("Europe/Madrid");
 
     @Autowired
     private RepositorioEvento repositorioEvento;
@@ -1883,14 +1886,24 @@ public class ServicioEvento {
     @Autowired
     private RepositorioReserva repositorioReserva;
 
-    // --- 1. MÃ‰TODOS CRUD BÃSICOS ---
-
-    public List<Evento> listarEventos() {
-        return repositorioEvento.findAll();
+    public static LocalDateTime ahoraMadrid() {
+        return LocalDateTime.now(ZONA_HORARIA);
     }
 
+    // --- 1. MÃ‰TODOS CRUD BÃSICOS ---
+
+    @Transactional
+    public List<Evento> listarEventos() {
+        List<Evento> todos = repositorioEvento.findAll();
+        actualizarEstadosFinalizados(todos);
+        return todos;
+    }
+
+    @Transactional
     public Optional<Evento> buscarPorId(Long id) {
-        return repositorioEvento.findById(id);
+        Optional<Evento> opt = repositorioEvento.findById(id);
+        opt.ifPresent(ev -> actualizarEstadosFinalizados(List.of(ev)));
+        return opt;
     }
 
     public Evento guardarEvento(Evento evento) {
@@ -1919,8 +1932,11 @@ public class ServicioEvento {
         return repositorioEvento.findByNivelExigido(nivelExigido);
     }
 
+    @Transactional
     public List<Evento> buscarPorOrganizador(Long organizadorId) {
-        return repositorioEvento.findByOrganizadorId(organizadorId);
+        List<Evento> lista = repositorioEvento.findByOrganizadorIdOrderByFechaEventoDesc(organizadorId);
+        actualizarEstadosFinalizados(lista);
+        return lista;
     }
 
     public List<Evento> buscarProximosEventos(LocalDateTime fechaActual) {
@@ -1929,8 +1945,10 @@ public class ServicioEvento {
 
     // --- 3. LÃ“GICA DE NEGOCIO Y ENDPOINTS AUTENTICADOS ---
 
+    @Transactional
     public List<Evento> filtrarEventosDisponibles(String actividad, String ubicacion, String nivel, boolean soloConPlazas) {
-        List<Evento> activos = repositorioEvento.findByEstadoAndFechaEventoAfterOrderByFechaEventoAsc("ACTIVO", LocalDateTime.now());
+        LocalDateTime ahora = ahoraMadrid();
+        List<Evento> activos = repositorioEvento.findByEstadoAndFechaEventoAfterOrderByFechaEventoAsc("ACTIVO", ahora);
 
         return activos.stream()
                 .filter(e -> actividad == null || actividad.isBlank() ||
@@ -1943,6 +1961,7 @@ public class ServicioEvento {
                 .toList();
     }
 
+    @Transactional
     public Evento crearEventoAutenticado(String correoOrganizador, Evento evento) {
         Usuario organizador = repositorioUsuario.findByCorreo(correoOrganizador)
                 .orElseThrow(() -> new RuntimeException("Usuario organizador no encontrado"));
@@ -1951,13 +1970,18 @@ public class ServicioEvento {
             throw new RuntimeException("Tu cuenta se encuentra en revisiÃ³n o bloqueada y no puede crear eventos");
         }
 
-        if (evento.getFechaEvento() == null || !evento.getFechaEvento().isAfter(LocalDateTime.now())) {
-            throw new RuntimeException("La fecha del evento debe ser posterior al momento actual");
+        LocalDateTime ahora = ahoraMadrid();
+        if (evento.getFechaEvento() == null || !evento.getFechaEvento().isAfter(ahora)) {
+            throw new RuntimeException("La fecha y hora del evento deben ser posteriores al momento actual");
         }
         if (evento.getVacantes() == null || evento.getVacantes() <= 0) {
             throw new RuntimeException("El evento debe tener al menos 1 plaza disponible");
         }
 
+        int duracion = evento.getDuracion() != null && evento.getDuracion() > 0 ? evento.getDuracion() : 60;
+        validarSinColisionHoraria(organizador.getId(), null, evento.getFechaEvento(), duracion);
+
+        evento.setDuracion(duracion);
         evento.setOrganizador(organizador);
         evento.setEstado("ACTIVO");
         evento.setAvisoCambio(null);
@@ -1973,13 +1997,31 @@ public class ServicioEvento {
             throw new RuntimeException("No tienes permisos para modificar este evento");
         }
 
+        LocalDateTime ahora = ahoraMadrid();
+        if (!"ACTIVO".equalsIgnoreCase(evento.getEstado()) ||
+                evento.getFechaEvento() == null ||
+                !evento.getFechaEvento().isAfter(ahora)) {
+            throw new RuntimeException("No puedes modificar un evento que ya ha comenzado, finalizado o sido cancelado");
+        }
+
+        LocalDateTime nuevaFecha = datosActualizados.getFechaEvento() != null
+                ? datosActualizados.getFechaEvento() : evento.getFechaEvento();
+        int nuevaDuracion = datosActualizados.getDuracion() != null && datosActualizados.getDuracion() > 0
+                ? datosActualizados.getDuracion() : (evento.getDuracion() != null ? evento.getDuracion() : 60);
+
+        if (!nuevaFecha.isAfter(ahora)) {
+            throw new RuntimeException("La nueva fecha y hora deben ser posteriores al momento actual");
+        }
+
+        validarSinColisionHoraria(evento.getOrganizador().getId(), eventoId, nuevaFecha, nuevaDuracion);
+
         if (datosActualizados.getTitulo() != null) evento.setTitulo(datosActualizados.getTitulo());
         if (datosActualizados.getActividad() != null) evento.setActividad(datosActualizados.getActividad());
         if (datosActualizados.getNivelExigido() != null) evento.setNivelExigido(datosActualizados.getNivelExigido());
         if (datosActualizados.getVacantes() != null) evento.setVacantes(datosActualizados.getVacantes());
         if (datosActualizados.getUbicacion() != null) evento.setUbicacion(datosActualizados.getUbicacion());
-        if (datosActualizados.getFechaEvento() != null) evento.setFechaEvento(datosActualizados.getFechaEvento());
-        if (datosActualizados.getDuracion() != null) evento.setDuracion(datosActualizados.getDuracion());
+        evento.setFechaEvento(nuevaFecha);
+        evento.setDuracion(nuevaDuracion);
 
         evento.setAvisoCambio("El organizador ha modificado los detalles de este evento.");
         return repositorioEvento.save(evento);
@@ -1994,6 +2036,10 @@ public class ServicioEvento {
             throw new RuntimeException("No tienes permisos para cancelar este evento");
         }
 
+        if (evento.getFechaEvento() != null && !evento.getFechaEvento().isAfter(ahoraMadrid())) {
+            throw new RuntimeException("No puedes cancelar un evento que ya ha comenzado o finalizado");
+        }
+
         evento.setEstado("CANCELADO");
         evento.setAvisoCambio("El evento ha sido cancelado por el organizador.");
 
@@ -2006,6 +2052,55 @@ public class ServicioEvento {
         }
 
         return repositorioEvento.save(evento);
+    }
+
+    private void validarSinColisionHoraria(Long usuarioId, Long eventoIgnorarId, LocalDateTime inicioNuevo, int duracionNuevaMin) {
+        LocalDateTime finNuevo = inicioNuevo.plusMinutes(duracionNuevaMin);
+
+        // 1. Comprobar otros eventos organizados activos por el mismo usuario
+        List<Evento> organizados = repositorioEvento.findByOrganizadorId(usuarioId);
+        for (Evento ev : organizados) {
+            if ("ACTIVO".equalsIgnoreCase(ev.getEstado())
+                    && (eventoIgnorarId == null || !ev.getId().equals(eventoIgnorarId))
+                    && ev.getFechaEvento() != null) {
+                int durEv = ev.getDuracion() != null ? ev.getDuracion() : 60;
+                LocalDateTime inicioEv = ev.getFechaEvento();
+                LocalDateTime finEv = inicioEv.plusMinutes(durEv);
+                if (inicioNuevo.isBefore(finEv) && finNuevo.isAfter(inicioEv)) {
+                    throw new RuntimeException("ColisiÃ³n horaria: ya organizas otro evento ('" + ev.getTitulo() + "') en esa franja horaria");
+                }
+            }
+        }
+
+        // 2. Comprobar reservas activas o pendientes del usuario en otros eventos
+        List<Reserva> reservas = repositorioReserva.findByUsuarioId(usuarioId);
+        for (Reserva r : reservas) {
+            boolean ocupa = "ACTIVA".equalsIgnoreCase(r.getEstado()) || "PENDIENTE".equalsIgnoreCase(r.getEstado());
+            Evento ev = r.getEvento();
+            if (ocupa && ev != null && "ACTIVO".equalsIgnoreCase(ev.getEstado())
+                    && (eventoIgnorarId == null || !ev.getId().equals(eventoIgnorarId))
+                    && ev.getFechaEvento() != null) {
+                int durEv = ev.getDuracion() != null ? ev.getDuracion() : 60;
+                LocalDateTime inicioEv = ev.getFechaEvento();
+                LocalDateTime finEv = inicioEv.plusMinutes(durEv);
+                if (inicioNuevo.isBefore(finEv) && finNuevo.isAfter(inicioEv)) {
+                    throw new RuntimeException("ColisiÃ³n horaria: ya tienes una reserva o solicitud en '" + ev.getTitulo() + "' a esa hora");
+                }
+            }
+        }
+    }
+
+    private void actualizarEstadosFinalizados(List<Evento> eventos) {
+        LocalDateTime ahora = ahoraMadrid();
+        for (Evento e : eventos) {
+            if ("ACTIVO".equalsIgnoreCase(e.getEstado()) && e.getFechaEvento() != null) {
+                int duracion = e.getDuracion() != null ? e.getDuracion() : 60;
+                if (ahora.isAfter(e.getFechaEvento().plusMinutes(duracion))) {
+                    e.setEstado("COMPLETADO");
+                    repositorioEvento.save(e);
+                }
+            }
+        }
     }
 }
 
@@ -2025,11 +2120,14 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.List;
 import java.util.Optional;
 
 @Service
 public class ServicioReserva {
+
+    private static final ZoneId ZONA_HORARIA = ZoneId.of("Europe/Madrid");
 
     @Autowired
     private RepositorioReserva repositorioReserva;
@@ -2039,6 +2137,10 @@ public class ServicioReserva {
 
     @Autowired
     private RepositorioUsuario repositorioUsuario;
+
+    private LocalDateTime ahoraMadrid() {
+        return LocalDateTime.now(ZONA_HORARIA);
+    }
 
     // --- 1. MÃ‰TODOS CRUD BÃSICOS ---
 
@@ -2095,10 +2197,12 @@ public class ServicioReserva {
             throw new RuntimeException("Eres el organizador de este evento");
         }
 
-        // RN 5: Comprobar que el evento estÃ¡ activo y no ha empezado
+        LocalDateTime ahora = ahoraMadrid();
+
+        // RN 5: Comprobar que el evento estÃ¡ activo y no ha empezado en hora espaÃ±ola
         if (!"ACTIVO".equalsIgnoreCase(evento.getEstado()) ||
                 evento.getFechaEvento() == null ||
-                !evento.getFechaEvento().isAfter(LocalDateTime.now())) {
+                !evento.getFechaEvento().isAfter(ahora)) {
             throw new RuntimeException("Este evento ya ha comenzado, ha finalizado o no estÃ¡ disponible");
         }
 
@@ -2126,7 +2230,8 @@ public class ServicioReserva {
         List<Reserva> misReservas = repositorioReserva.findByUsuarioId(usuario.getId());
         for (Reserva r : misReservas) {
             boolean ocupaHorario = "ACTIVA".equalsIgnoreCase(r.getEstado()) || "PENDIENTE".equalsIgnoreCase(r.getEstado());
-            if (ocupaHorario && !r.getEvento().getId().equals(eventoId)) {
+            if (ocupaHorario && r.getEvento() != null && !r.getEvento().getId().equals(eventoId)
+                    && "ACTIVO".equalsIgnoreCase(r.getEvento().getEstado())) {
                 LocalDateTime inicioExistente = r.getEvento().getFechaEvento();
                 int duracionExistente = r.getEvento().getDuracion() != null ? r.getEvento().getDuracion() : 60;
                 LocalDateTime finExistente = inicioExistente.plusMinutes(duracionExistente);
@@ -2138,12 +2243,24 @@ public class ServicioReserva {
             }
         }
 
-        // La solicitud queda en PENDIENTE hasta que el organizador la acepte (no descuenta plaza aÃºn)
+        // TambiÃ©n comprobar colisiÃ³n horaria con eventos que el propio usuario organiza
+        List<Evento> misOrganizados = repositorioEvento.findByOrganizadorId(usuario.getId());
+        for (Evento orgEv : misOrganizados) {
+            if ("ACTIVO".equalsIgnoreCase(orgEv.getEstado()) && orgEv.getFechaEvento() != null) {
+                LocalDateTime inicioOrg = orgEv.getFechaEvento();
+                int durOrg = orgEv.getDuracion() != null ? orgEv.getDuracion() : 60;
+                LocalDateTime finOrg = inicioOrg.plusMinutes(durOrg);
+                if (inicioNuevo.isBefore(finOrg) && finNuevo.isAfter(inicioOrg)) {
+                    throw new RuntimeException("ColisiÃ³n horaria: ya organizas un evento en esa misma franja horaria");
+                }
+            }
+        }
+
         Reserva reserva = reservaPrevia.orElse(new Reserva());
         reserva.setUsuario(usuario);
         reserva.setEvento(evento);
         reserva.setEstado("PENDIENTE");
-        reserva.setFechaReserva(LocalDateTime.now());
+        reserva.setFechaReserva(ahora);
 
         return repositorioReserva.save(reserva);
     }
@@ -2156,7 +2273,6 @@ public class ServicioReserva {
         Evento evento = repositorioEvento.findById(reserva.getEvento().getId())
                 .orElseThrow(() -> new RuntimeException("Evento no encontrado"));
 
-        // Verificar en el servidor que quien acepta es el organizador real
         if (evento.getOrganizador() == null ||
                 !evento.getOrganizador().getCorreo().equalsIgnoreCase(correoOrganizador)) {
             throw new RuntimeException("Solo el organizador del evento puede aceptar solicitudes");
@@ -2168,11 +2284,10 @@ public class ServicioReserva {
 
         if (!"ACTIVO".equalsIgnoreCase(evento.getEstado()) ||
                 evento.getFechaEvento() == null ||
-                !evento.getFechaEvento().isAfter(LocalDateTime.now())) {
+                !evento.getFechaEvento().isAfter(ahoraMadrid())) {
             throw new RuntimeException("No se pueden aceptar solicitudes en un evento iniciado o cancelado");
         }
 
-        // RN 1: Descuento atÃ³mico en BD compatible con TiDB/MySQL para nunca superar el aforo mÃ¡ximo
         int filasActualizadas = repositorioEvento.decrementarVacante(evento.getId());
         if (filasActualizadas == 0) {
             throw new RuntimeException("No quedan plazas disponibles para aceptar mÃ¡s participantes");
@@ -2217,14 +2332,13 @@ public class ServicioReserva {
             throw new RuntimeException("La reserva ya estaba cancelada o rechazada");
         }
 
-        // Bloquear cancelaciÃ³n si el evento ya ha comenzado o finalizado
-        if (evento.getFechaEvento() == null || !evento.getFechaEvento().isAfter(LocalDateTime.now())) {
+        LocalDateTime ahora = ahoraMadrid();
+        if (evento.getFechaEvento() == null || !evento.getFechaEvento().isAfter(ahora)) {
             throw new RuntimeException("No puedes cancelar la reserva de un evento que ya ha comenzado o finalizado");
         }
 
-        // Si ya estaba ACTIVA, aplicamos RN 4 (lÃ­mite 2 horas) y devolvemos la plaza de forma atÃ³mica
         if ("ACTIVA".equalsIgnoreCase(estadoActual)) {
-            if (LocalDateTime.now().plusHours(2).isAfter(evento.getFechaEvento())) {
+            if (ahora.plusHours(2).isAfter(evento.getFechaEvento())) {
                 throw new RuntimeException("No puedes cancelar tu inscripciÃ³n cuando faltan menos de 2 horas para el evento");
             }
             repositorioEvento.incrementarVacante(evento.getId());
@@ -2496,10 +2610,13 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.*;
 
 @Service
 public class ServicioUsuario {
+
+    private static final ZoneId ZONA_HORARIA = ZoneId.of("Europe/Madrid");
 
     @Autowired
     private RepositorioUsuario repositorioUsuario;
@@ -2525,6 +2642,10 @@ public class ServicioUsuario {
     @Autowired
     private RepositorioMensajeAmigo repositorioMensajeAmigo;
 
+    private LocalDateTime ahoraMadrid() {
+        return LocalDateTime.now(ZONA_HORARIA);
+    }
+
     // --- 1. MÃ‰TODOS CRUD BÃSICOS ---
 
     public List<Usuario> listarUsuarios() {
@@ -2540,7 +2661,7 @@ public class ServicioUsuario {
             usuario.setContrasena(passwordEncoder.encode(usuario.getContrasena()));
         }
         if (usuario.getFechaRegistro() == null) {
-            usuario.setFechaRegistro(LocalDateTime.now());
+            usuario.setFechaRegistro(ahoraMadrid());
         }
         if (usuario.getEstadoCuenta() == null || usuario.getEstadoCuenta().isEmpty()) {
             usuario.setEstadoCuenta("ACTIVA");
@@ -2654,7 +2775,7 @@ public class ServicioUsuario {
         Usuario usuario = repositorioUsuario.findByCorreo(correo)
                 .orElseThrow(() -> new RuntimeException("Usuario no encontrado"));
 
-        LocalDateTime ahora = LocalDateTime.now();
+        LocalDateTime ahora = ahoraMadrid();
 
         List<Evento> creados = repositorioEvento.findByOrganizadorIdOrderByFechaEventoDesc(usuario.getId());
         long creadosAbiertos = creados.stream()
@@ -2722,21 +2843,21 @@ public class ServicioUsuario {
         }
 
         for (Evento evCreado : creados) {
-            if ("ACTIVO".equalsIgnoreCase(evCreado.getEstado())) {
-                // Notificar al organizador si hay solicitudes pendientes de aprobar
+            boolean evAbierto = "ACTIVO".equalsIgnoreCase(evCreado.getEstado()) && !eventoHaFinalizado(evCreado, ahora);
+            if (evAbierto) {
                 List<Reserva> reservasEvento = repositorioReserva.findByEventoId(evCreado.getId());
                 for (Reserva resEv : reservasEvento) {
                     if ("PENDIENTE".equalsIgnoreCase(resEv.getEstado()) && resEv.getUsuario() != null) {
                         notificaciones.add("ðŸ“© " + evCreado.getTitulo() + ": " + resEv.getUsuario().getNombre() + " solicita unirse");
                     }
                 }
+            }
 
-                if (eventosRevisados.add(evCreado.getId())) {
-                    List<Comentario> coms = repositorioComentario.findByEventoIdOrderByFechaPublicacionAsc(evCreado.getId());
-                    for (Comentario c : coms) {
-                        if (c.getUsuario() != null && !c.getUsuario().getId().equals(usuario.getId())) {
-                            notificaciones.add("ðŸ’¬ " + evCreado.getTitulo() + " (" + c.getUsuario().getNombre() + "): " + c.getTexto());
-                        }
+            if (eventosRevisados.add(evCreado.getId())) {
+                List<Comentario> coms = repositorioComentario.findByEventoIdOrderByFechaPublicacionAsc(evCreado.getId());
+                for (Comentario c : coms) {
+                    if (c.getUsuario() != null && !c.getUsuario().getId().equals(usuario.getId())) {
+                        notificaciones.add("ðŸ’¬ " + evCreado.getTitulo() + " (" + c.getUsuario().getNombre() + "): " + c.getTexto());
                     }
                 }
             }
@@ -2810,11 +2931,14 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.List;
 import java.util.Optional;
 
 @Service
 public class ServicioValoracion {
+
+    private static final ZoneId ZONA_HORARIA = ZoneId.of("Europe/Madrid");
 
     @Autowired
     private RepositorioValoracion repositorioValoracion;
@@ -2879,14 +3003,15 @@ public class ServicioValoracion {
             throw new RuntimeException("No puedes valorarte a ti mismo");
         }
 
-        // RN 6: Solo se puede valorar una vez finalizado el evento
+        // RN 6: Solo se puede valorar una vez finalizado el evento segÃºn la hora oficial de EspaÃ±a
+        LocalDateTime ahoraMadrid = LocalDateTime.now(ZONA_HORARIA);
         int duracionMin = evento.getDuracion() != null ? evento.getDuracion() : 0;
         LocalDateTime finEvento = evento.getFechaEvento().plusMinutes(duracionMin);
-        if (!"COMPLETADO".equalsIgnoreCase(evento.getEstado()) && LocalDateTime.now().isBefore(finEvento)) {
+        if (!"COMPLETADO".equalsIgnoreCase(evento.getEstado()) && ahoraMadrid.isBefore(finEvento)) {
             throw new RuntimeException("Solo puedes valorar a los participantes una vez haya finalizado el evento");
         }
 
-        // RN 6 y Feedback: Impedir doble valoraciÃ³n al mismo usuario en el mismo evento
+        // RN 6: Impedir doble valoraciÃ³n al mismo usuario en el mismo evento
         if (repositorioValoracion.existsByEvaluadorIdAndEvaluadoIdAndEventoId(evaluador.getId(), evaluado.getId(), eventoId)) {
             throw new RuntimeException("Ya has valorado a este usuario en este evento");
         }
@@ -2904,11 +3029,11 @@ public class ServicioValoracion {
         valoracion.setPuntuacion(puntuacion);
         valoracion.setNota(nota);
         valoracion.setEsDenuncia(denunciaActiva);
-        valoracion.setFechaValoracion(LocalDateTime.now());
+        valoracion.setFechaValoracion(ahoraMadrid);
 
         Valoracion guardada = repositorioValoracion.save(valoracion);
 
-        // RN 8 y Feedback: Si acumula 2 denuncias en eventos distintos, pasa a estado "EN_REVISION"
+        // RN 8: Si acumula 2 denuncias en eventos distintos, pasa a estado "EN_REVISION"
         if (denunciaActiva) {
             long denunciasDistintas = repositorioValoracion.contarDenunciasDistintas(evaluado.getId());
             if (denunciasDistintas >= 2 && "ACTIVA".equalsIgnoreCase(evaluado.getEstadoCuenta())) {
