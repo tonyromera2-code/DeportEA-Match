@@ -74,7 +74,7 @@ public class ServicioReserva {
             throw new RuntimeException("Tu cuenta está restringida y no puede solicitar reservas");
         }
 
-        Evento evento = repositorioEvento.findByIdConBloqueo(eventoId)
+        Evento evento = repositorioEvento.findById(eventoId)
                 .orElseThrow(() -> new RuntimeException("Evento no encontrado"));
 
         if (evento.getOrganizador() != null && evento.getOrganizador().getId().equals(usuario.getId())) {
@@ -139,7 +139,7 @@ public class ServicioReserva {
         Reserva reserva = repositorioReserva.findById(reservaId)
                 .orElseThrow(() -> new RuntimeException("Solicitud de reserva no encontrada"));
 
-        Evento evento = repositorioEvento.findByIdConBloqueo(reserva.getEvento().getId())
+        Evento evento = repositorioEvento.findById(reserva.getEvento().getId())
                 .orElseThrow(() -> new RuntimeException("Evento no encontrado"));
 
         // Verificar en el servidor que quien acepta es el organizador real
@@ -158,13 +158,11 @@ public class ServicioReserva {
             throw new RuntimeException("No se pueden aceptar solicitudes en un evento iniciado o cancelado");
         }
 
-        // RN 1: Bloqueo pesimista para garantizar que nunca se supere el aforo máximo
-        if (evento.getVacantes() == null || evento.getVacantes() <= 0) {
+        // RN 1: Descuento atómico en BD compatible con TiDB/MySQL para nunca superar el aforo máximo
+        int filasActualizadas = repositorioEvento.decrementarVacante(evento.getId());
+        if (filasActualizadas == 0) {
             throw new RuntimeException("No quedan plazas disponibles para aceptar más participantes");
         }
-
-        evento.setVacantes(evento.getVacantes() - 1);
-        repositorioEvento.save(evento);
 
         reserva.setEstado("ACTIVA");
         return repositorioReserva.save(reserva);
@@ -194,7 +192,7 @@ public class ServicioReserva {
         Usuario usuario = repositorioUsuario.findByCorreo(correoUsuario)
                 .orElseThrow(() -> new RuntimeException("Usuario no encontrado"));
 
-        Evento evento = repositorioEvento.findByIdConBloqueo(eventoId)
+        Evento evento = repositorioEvento.findById(eventoId)
                 .orElseThrow(() -> new RuntimeException("Evento no encontrado"));
 
         Reserva reserva = repositorioReserva.findByUsuarioIdAndEventoId(usuario.getId(), eventoId)
@@ -210,13 +208,12 @@ public class ServicioReserva {
             throw new RuntimeException("No puedes cancelar la reserva de un evento que ya ha comenzado o finalizado");
         }
 
-        // Si ya estaba ACTIVA, aplicamos RN 4 (límite 2 horas) y devolvemos la plaza
+        // Si ya estaba ACTIVA, aplicamos RN 4 (límite 2 horas) y devolvemos la plaza de forma atómica
         if ("ACTIVA".equalsIgnoreCase(estadoActual)) {
             if (LocalDateTime.now().plusHours(2).isAfter(evento.getFechaEvento())) {
                 throw new RuntimeException("No puedes cancelar tu inscripción cuando faltan menos de 2 horas para el evento");
             }
-            evento.setVacantes(evento.getVacantes() + 1);
-            repositorioEvento.save(evento);
+            repositorioEvento.incrementarVacante(evento.getId());
         }
 
         reserva.setEstado("CANCELADA");

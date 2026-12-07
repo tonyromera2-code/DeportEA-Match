@@ -239,6 +239,7 @@ public class ServicioUsuario {
 
         for (Evento evCreado : creados) {
             if ("ACTIVO".equalsIgnoreCase(evCreado.getEstado())) {
+                // Notificar al organizador si hay solicitudes pendientes de aprobar
                 List<Reserva> reservasEvento = repositorioReserva.findByEventoId(evCreado.getId());
                 for (Reserva resEv : reservasEvento) {
                     if ("PENDIENTE".equalsIgnoreCase(resEv.getEstado()) && resEv.getUsuario() != null) {
@@ -258,7 +259,9 @@ public class ServicioUsuario {
         }
 
         for (var sol : repositorioAmistad.findByReceptorIdAndEstado(usuario.getId(), "PENDIENTE")) {
-            notificaciones.add("🤝 Solicitud de amistad de " + sol.getSolicitante().getNombre());
+            if (sol.getSolicitante() != null) {
+                notificaciones.add("🤝 Solicitud de amistad de " + sol.getSolicitante().getNombre());
+            }
         }
 
         for (var aceptada : repositorioAmistad.findBySolicitanteIdAndEstado(usuario.getId(), "ACEPTADA")) {
