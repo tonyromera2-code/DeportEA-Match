@@ -9,6 +9,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.ExitToApp
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material3.*
@@ -20,6 +21,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.deporteamatchfrontend.R
 
@@ -31,6 +33,7 @@ fun DeportEATopBar(
     notificaciones: List<String> = emptyList(),
     mostrarCampanita: Boolean = true,
     onPulsarNotificacion: ((String) -> Unit)? = null,
+    onCerrarSesion: (() -> Unit)? = null,
     acciones: @Composable RowScope.() -> Unit = {}
 ) {
     val context = LocalContext.current
@@ -62,21 +65,22 @@ fun DeportEATopBar(
         title = {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Image(
                     painter = painterResource(id = R.drawable.icono_deportea),
                     contentDescription = "Logotipo DeportEA Match",
                     contentScale = ContentScale.Fit,
                     modifier = Modifier
-                        .size(38.dp)
+                        .size(34.dp)
                         .clip(RoundedCornerShape(8.dp))
                 )
                 Text(
                     text = titulo,
-                    style = MaterialTheme.typography.titleLarge,
+                    style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
-                    maxLines = 1
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
         },
@@ -92,6 +96,27 @@ fun DeportEATopBar(
         },
         actions = {
             acciones()
+            if (onCerrarSesion != null) {
+                TextButton(
+                    onClick = onCerrarSesion,
+                    contentPadding = PaddingValues(horizontal = 6.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.ExitToApp,
+                        contentDescription = "Cerrar sesión",
+                        tint = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.size(19.dp)
+                    )
+                    Spacer(modifier = Modifier.width(3.dp))
+                    Text(
+                        text = "Cerrar sesión",
+                        color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1
+                    )
+                }
+            }
             if (mostrarCampanita) {
                 val hayNuevas = sinLeer.isNotEmpty()
                 IconButton(onClick = { mostrarPanelAvisos = true }) {
@@ -122,46 +147,68 @@ fun DeportEATopBar(
     )
 
     if (mostrarPanelAvisos) {
-        val avisosVisibles = sinLeer.toList()
+        val avisosRecientes = notificaciones.asReversed()
         AlertDialog(
             onDismissRequest = {
-                marcarComoLeidas(avisosVisibles)
+                marcarComoLeidas(sinLeer)
                 mostrarPanelAvisos = false
             },
             title = { Text("Avisos y Actividad") },
             text = {
-                if (avisosVisibles.isEmpty()) {
+                if (avisosRecientes.isEmpty()) {
                     Text(
-                        text = "No tienes notificaciones nuevas.",
+                        text = "No tienes notificaciones recientes.",
                         style = MaterialTheme.typography.bodyMedium
                     )
                 } else {
                     Column(
                         modifier = Modifier
-                            .heightIn(max = 320.dp)
+                            .heightIn(max = 340.dp)
                             .verticalScroll(rememberScrollState()),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        avisosVisibles.forEach { aviso ->
+                        avisosRecientes.forEach { aviso ->
+                            val esNuevo = aviso !in leidas
                             Surface(
                                 shape = RoundedCornerShape(10.dp),
-                                color = MaterialTheme.colorScheme.surfaceVariant,
+                                color = if (esNuevo) {
+                                    MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
+                                } else {
+                                    MaterialTheme.colorScheme.surfaceVariant
+                                },
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .clickable {
-                                        marcarComoLeidas(avisosVisibles)
+                                        marcarComoLeidas(sinLeer)
                                         mostrarPanelAvisos = false
                                         onPulsarNotificacion?.invoke(aviso)
                                     }
                             ) {
                                 Column(modifier = Modifier.padding(10.dp)) {
-                                    Text(
-                                        text = aviso,
-                                        style = MaterialTheme.typography.bodySmall
-                                    )
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(
+                                            text = aviso,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            fontWeight = if (esNuevo) FontWeight.SemiBold else FontWeight.Normal,
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                        if (esNuevo) {
+                                            Spacer(modifier = Modifier.width(6.dp))
+                                            Text(
+                                                text = "Nuevo",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.error,
+                                                fontWeight = FontWeight.Bold
+                                            )
+                                        }
+                                    }
                                     Spacer(modifier = Modifier.height(4.dp))
                                     Text(
-                                        text = "Toca para ir al comentario en el evento",
+                                        text = "Toca para ir al aviso",
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.primary,
                                         fontWeight = FontWeight.SemiBold
@@ -174,7 +221,7 @@ fun DeportEATopBar(
             },
             confirmButton = {
                 TextButton(onClick = {
-                    marcarComoLeidas(avisosVisibles)
+                    marcarComoLeidas(sinLeer)
                     mostrarPanelAvisos = false
                 }) {
                     Text("Cerrar")

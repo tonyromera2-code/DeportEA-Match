@@ -12,10 +12,13 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.*;
 
 @Service
 public class ServicioUsuario {
+
+    private static final ZoneId ZONA_HORARIA = ZoneId.of("Europe/Madrid");
 
     @Autowired
     private RepositorioUsuario repositorioUsuario;
@@ -41,6 +44,10 @@ public class ServicioUsuario {
     @Autowired
     private RepositorioMensajeAmigo repositorioMensajeAmigo;
 
+    private LocalDateTime ahoraMadrid() {
+        return LocalDateTime.now(ZONA_HORARIA);
+    }
+
     // --- 1. MÉTODOS CRUD BÁSICOS ---
 
     public List<Usuario> listarUsuarios() {
@@ -56,7 +63,7 @@ public class ServicioUsuario {
             usuario.setContrasena(passwordEncoder.encode(usuario.getContrasena()));
         }
         if (usuario.getFechaRegistro() == null) {
-            usuario.setFechaRegistro(LocalDateTime.now());
+            usuario.setFechaRegistro(ahoraMadrid());
         }
         if (usuario.getEstadoCuenta() == null || usuario.getEstadoCuenta().isEmpty()) {
             usuario.setEstadoCuenta("ACTIVA");
@@ -170,7 +177,7 @@ public class ServicioUsuario {
         Usuario usuario = repositorioUsuario.findByCorreo(correo)
                 .orElseThrow(() -> new RuntimeException("Usuario no encontrado"));
 
-        LocalDateTime ahora = LocalDateTime.now();
+        LocalDateTime ahora = ahoraMadrid();
 
         List<Evento> creados = repositorioEvento.findByOrganizadorIdOrderByFechaEventoDesc(usuario.getId());
         long creadosAbiertos = creados.stream()
@@ -238,21 +245,21 @@ public class ServicioUsuario {
         }
 
         for (Evento evCreado : creados) {
-            if ("ACTIVO".equalsIgnoreCase(evCreado.getEstado())) {
-                // Notificar al organizador si hay solicitudes pendientes de aprobar
+            boolean evAbierto = "ACTIVO".equalsIgnoreCase(evCreado.getEstado()) && !eventoHaFinalizado(evCreado, ahora);
+            if (evAbierto) {
                 List<Reserva> reservasEvento = repositorioReserva.findByEventoId(evCreado.getId());
                 for (Reserva resEv : reservasEvento) {
                     if ("PENDIENTE".equalsIgnoreCase(resEv.getEstado()) && resEv.getUsuario() != null) {
                         notificaciones.add("📩 " + evCreado.getTitulo() + ": " + resEv.getUsuario().getNombre() + " solicita unirse");
                     }
                 }
+            }
 
-                if (eventosRevisados.add(evCreado.getId())) {
-                    List<Comentario> coms = repositorioComentario.findByEventoIdOrderByFechaPublicacionAsc(evCreado.getId());
-                    for (Comentario c : coms) {
-                        if (c.getUsuario() != null && !c.getUsuario().getId().equals(usuario.getId())) {
-                            notificaciones.add("💬 " + evCreado.getTitulo() + " (" + c.getUsuario().getNombre() + "): " + c.getTexto());
-                        }
+            if (eventosRevisados.add(evCreado.getId())) {
+                List<Comentario> coms = repositorioComentario.findByEventoIdOrderByFechaPublicacionAsc(evCreado.getId());
+                for (Comentario c : coms) {
+                    if (c.getUsuario() != null && !c.getUsuario().getId().equals(usuario.getId())) {
+                        notificaciones.add("💬 " + evCreado.getTitulo() + " (" + c.getUsuario().getNombre() + "): " + c.getTexto());
                     }
                 }
             }

@@ -11,11 +11,14 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.List;
 import java.util.Optional;
 
 @Service
 public class ServicioValoracion {
+
+    private static final ZoneId ZONA_HORARIA = ZoneId.of("Europe/Madrid");
 
     @Autowired
     private RepositorioValoracion repositorioValoracion;
@@ -80,14 +83,15 @@ public class ServicioValoracion {
             throw new RuntimeException("No puedes valorarte a ti mismo");
         }
 
-        // RN 6: Solo se puede valorar una vez finalizado el evento
+        // RN 6: Solo se puede valorar una vez finalizado el evento según la hora oficial de España
+        LocalDateTime ahoraMadrid = LocalDateTime.now(ZONA_HORARIA);
         int duracionMin = evento.getDuracion() != null ? evento.getDuracion() : 0;
         LocalDateTime finEvento = evento.getFechaEvento().plusMinutes(duracionMin);
-        if (!"COMPLETADO".equalsIgnoreCase(evento.getEstado()) && LocalDateTime.now().isBefore(finEvento)) {
+        if (!"COMPLETADO".equalsIgnoreCase(evento.getEstado()) && ahoraMadrid.isBefore(finEvento)) {
             throw new RuntimeException("Solo puedes valorar a los participantes una vez haya finalizado el evento");
         }
 
-        // RN 6 y Feedback: Impedir doble valoración al mismo usuario en el mismo evento
+        // RN 6: Impedir doble valoración al mismo usuario en el mismo evento
         if (repositorioValoracion.existsByEvaluadorIdAndEvaluadoIdAndEventoId(evaluador.getId(), evaluado.getId(), eventoId)) {
             throw new RuntimeException("Ya has valorado a este usuario en este evento");
         }
@@ -105,11 +109,11 @@ public class ServicioValoracion {
         valoracion.setPuntuacion(puntuacion);
         valoracion.setNota(nota);
         valoracion.setEsDenuncia(denunciaActiva);
-        valoracion.setFechaValoracion(LocalDateTime.now());
+        valoracion.setFechaValoracion(ahoraMadrid);
 
         Valoracion guardada = repositorioValoracion.save(valoracion);
 
-        // RN 8 y Feedback: Si acumula 2 denuncias en eventos distintos, pasa a estado "EN_REVISION"
+        // RN 8: Si acumula 2 denuncias en eventos distintos, pasa a estado "EN_REVISION"
         if (denunciaActiva) {
             long denunciasDistintas = repositorioValoracion.contarDenunciasDistintas(evaluado.getId());
             if (denunciasDistintas >= 2 && "ACTIVA".equalsIgnoreCase(evaluado.getEstadoCuenta())) {

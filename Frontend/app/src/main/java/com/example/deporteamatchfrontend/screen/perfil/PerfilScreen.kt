@@ -14,7 +14,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ExitToApp
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -39,6 +38,7 @@ import kotlinx.coroutines.launch
 @Composable
 fun PerfilScreen(
     perfilViewModel: PerfilViewModel,
+    abrirEnAmigos: Boolean = false,
     onPulsarNotificacion: ((String) -> Unit)? = null,
     onVerPerfilUsuario: ((Long) -> Unit)? = null,
     navigateToLogin: () -> Unit
@@ -88,7 +88,7 @@ fun PerfilScreen(
 
     var avisosExpandidos by remember { mutableStateOf(false) }
     var valoracionesExpandidas by remember { mutableStateOf(false) }
-    var amigosExpandidos by remember { mutableStateOf(false) }
+    var amigosExpandidos by remember(abrirEnAmigos) { mutableStateOf(abrirEnAmigos) }
     var confirmarEliminarCuenta by remember { mutableStateOf(false) }
 
     val selectorGaleria = rememberLauncherForActivityResult(
@@ -115,27 +115,13 @@ fun PerfilScreen(
             DeportEATopBar(
                 titulo = "Mi Perfil",
                 notificaciones = avisos,
-                onPulsarNotificacion = onPulsarNotificacion,
-                acciones = {
-                    TextButton(
-                        onClick = navigateToLogin,
-                        contentPadding = PaddingValues(horizontal = 8.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ExitToApp,
-                            contentDescription = "Cerrar sesión",
-                            tint = MaterialTheme.colorScheme.error,
-                            modifier = Modifier.size(20.dp)
-                        )
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text(
-                            text = "Cerrar sesión",
-                            color = MaterialTheme.colorScheme.error,
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.Bold
-                        )
+                onPulsarNotificacion = { aviso ->
+                    if (aviso.startsWith("🤝")) {
+                        amigosExpandidos = true
                     }
-                }
+                    onPulsarNotificacion?.invoke(aviso)
+                },
+                onCerrarSesion = navigateToLogin
             )
         }
     ) { padding ->
@@ -143,8 +129,9 @@ fun PerfilScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
-                .padding(16.dp)
-                .verticalScroll(rememberScrollState()),
+                .imePadding()
+                .verticalScroll(rememberScrollState())
+                .padding(16.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Box(
@@ -247,18 +234,18 @@ fun PerfilScreen(
                 }
             }
 
-            // Desplegable plegable de avisos
+            // Desplegable plegable de avisos clicables
             if (avisos.isNotEmpty()) {
                 Spacer(modifier = Modifier.height(10.dp))
                 Card(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable { avisosExpandidos = !avisosExpandidos },
+                    modifier = Modifier.fillMaxWidth(),
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer)
                 ) {
                     Column(modifier = Modifier.padding(12.dp)) {
                         Row(
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { avisosExpandidos = !avisosExpandidos },
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
@@ -278,8 +265,34 @@ fun PerfilScreen(
                         }
                         if (avisosExpandidos) {
                             Spacer(modifier = Modifier.height(8.dp))
-                            avisos.forEach { aviso ->
-                                Text("• $aviso", style = MaterialTheme.typography.bodySmall)
+                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                avisos.forEach { aviso ->
+                                    Surface(
+                                        shape = RoundedCornerShape(8.dp),
+                                        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.75f),
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clickable {
+                                                if (aviso.startsWith("🤝")) {
+                                                    amigosExpandidos = true
+                                                }
+                                                onPulsarNotificacion?.invoke(aviso)
+                                            }
+                                    ) {
+                                        Column(modifier = Modifier.padding(8.dp)) {
+                                            Text(
+                                                text = aviso,
+                                                style = MaterialTheme.typography.bodySmall
+                                            )
+                                            Text(
+                                                text = "Toca para ir al aviso",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.primary,
+                                                fontWeight = FontWeight.SemiBold
+                                            )
+                                        }
+                                    }
+                                }
                             }
                         }
                     }
@@ -617,6 +630,8 @@ fun PerfilScreen(
                 Spacer(modifier = Modifier.width(6.dp))
                 Text("Eliminar mi cuenta")
             }
+
+            Spacer(modifier = Modifier.height(16.dp))
         }
     }
 

@@ -59,6 +59,8 @@ fun RegistroScreen(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(padding)
+                    .imePadding()
+                    .verticalScroll(rememberScrollState())
                     .padding(24.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center
@@ -129,8 +131,9 @@ fun RegistroScreen(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(padding)
-                    .padding(20.dp)
-                    .verticalScroll(rememberScrollState()),
+                    .imePadding()
+                    .verticalScroll(rememberScrollState())
+                    .padding(20.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 OutlinedTextField(
@@ -269,6 +272,8 @@ fun RegistroScreen(
                 }) {
                     Text("Ya tengo cuenta · Volver al inicio")
                 }
+
+                Spacer(modifier = Modifier.height(16.dp))
             }
         }
     }

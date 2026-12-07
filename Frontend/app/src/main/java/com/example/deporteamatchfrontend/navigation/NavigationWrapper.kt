@@ -83,10 +83,14 @@ fun NavigationWrapper() {
             else -> -1
         }
 
+        val cerrarSesionGlobal: () -> Unit = {
+            authViewModel.cerrarSesion()
+        }
+
         val navegarDesdeNotificacion: (String) -> Unit = { aviso ->
             if (aviso.startsWith("🤝")) {
                 backStack.clear()
-                backStack.add(Routes.Perfil)
+                backStack.add(Routes.Perfil(abrirEnAmigos = true))
                 perfilViewModel.cargarDatosPerfil()
             } else {
                 val esComentario = aviso.startsWith("💬")
@@ -144,7 +148,7 @@ fun NavigationWrapper() {
                             val destino = when (indice) {
                                 0 -> Routes.Explorar
                                 1 -> Routes.MisActividades
-                                else -> Routes.Perfil
+                                else -> Routes.Perfil()
                             }
                             backStack.clear()
                             backStack.add(destino)
@@ -170,6 +174,7 @@ fun NavigationWrapper() {
                                     eventosViewModel = eventosViewModel,
                                     notificaciones = notificaciones,
                                     onPulsarNotificacion = navegarDesdeNotificacion,
+                                    onCerrarSesion = cerrarSesionGlobal,
                                     onAbrirDetalle = { evento ->
                                         eventosViewModel.seleccionarEvento(evento)
                                         backStack.add(Routes.DetalleEvento(abrirEnComentarios = false))
@@ -182,22 +187,23 @@ fun NavigationWrapper() {
                                     eventosViewModel = eventosViewModel,
                                     notificaciones = notificaciones,
                                     onPulsarNotificacion = navegarDesdeNotificacion,
+                                    onCerrarSesion = cerrarSesionGlobal,
                                     onAbrirDetalle = { evento ->
                                         eventosViewModel.seleccionarEvento(evento)
                                         backStack.add(Routes.DetalleEvento(abrirEnComentarios = false))
-                                    }
+                                    },
+                                    onIrACrearEvento = { backStack.add(Routes.CrearEvento) }
                                 )
                             }
                             is Routes.Perfil -> NavEntry(ruta) {
                                 PerfilScreen(
                                     perfilViewModel = perfilViewModel,
+                                    abrirEnAmigos = ruta.abrirEnAmigos,
                                     onPulsarNotificacion = navegarDesdeNotificacion,
                                     onVerPerfilUsuario = { uid ->
                                         backStack.add(Routes.PerfilPublico(uid))
                                     },
-                                    navigateToLogin = {
-                                        authViewModel.cerrarSesion()
-                                    }
+                                    navigateToLogin = cerrarSesionGlobal
                                 )
                             }
                             is Routes.CrearEvento -> NavEntry(ruta) {

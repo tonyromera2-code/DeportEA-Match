@@ -511,10 +511,14 @@ fun NavigationWrapper() {
             else -> -1
         }
 
+        val cerrarSesionGlobal: () -> Unit = {
+            authViewModel.cerrarSesion()
+        }
+
         val navegarDesdeNotificacion: (String) -> Unit = { aviso ->
             if (aviso.startsWith("ðŸ¤")) {
                 backStack.clear()
-                backStack.add(Routes.Perfil)
+                backStack.add(Routes.Perfil(abrirEnAmigos = true))
                 perfilViewModel.cargarDatosPerfil()
             } else {
                 val esComentario = aviso.startsWith("ðŸ’¬")
@@ -572,7 +576,7 @@ fun NavigationWrapper() {
                             val destino = when (indice) {
                                 0 -> Routes.Explorar
                                 1 -> Routes.MisActividades
-                                else -> Routes.Perfil
+                                else -> Routes.Perfil()
                             }
                             backStack.clear()
                             backStack.add(destino)
@@ -598,6 +602,7 @@ fun NavigationWrapper() {
                                     eventosViewModel = eventosViewModel,
                                     notificaciones = notificaciones,
                                     onPulsarNotificacion = navegarDesdeNotificacion,
+                                    onCerrarSesion = cerrarSesionGlobal,
                                     onAbrirDetalle = { evento ->
                                         eventosViewModel.seleccionarEvento(evento)
                                         backStack.add(Routes.DetalleEvento(abrirEnComentarios = false))
@@ -610,22 +615,23 @@ fun NavigationWrapper() {
                                     eventosViewModel = eventosViewModel,
                                     notificaciones = notificaciones,
                                     onPulsarNotificacion = navegarDesdeNotificacion,
+                                    onCerrarSesion = cerrarSesionGlobal,
                                     onAbrirDetalle = { evento ->
                                         eventosViewModel.seleccionarEvento(evento)
                                         backStack.add(Routes.DetalleEvento(abrirEnComentarios = false))
-                                    }
+                                    },
+                                    onIrACrearEvento = { backStack.add(Routes.CrearEvento) }
                                 )
                             }
                             is Routes.Perfil -> NavEntry(ruta) {
                                 PerfilScreen(
                                     perfilViewModel = perfilViewModel,
+                                    abrirEnAmigos = ruta.abrirEnAmigos,
                                     onPulsarNotificacion = navegarDesdeNotificacion,
                                     onVerPerfilUsuario = { uid ->
                                         backStack.add(Routes.PerfilPublico(uid))
                                     },
-                                    navigateToLogin = {
-                                        authViewModel.cerrarSesion()
-                                    }
+                                    navigateToLogin = cerrarSesionGlobal
                                 )
                             }
                             is Routes.CrearEvento -> NavEntry(ruta) {
@@ -707,7 +713,7 @@ sealed interface Routes : NavKey {
     data object MisActividades : Routes
 
     @Serializable
-    data object Perfil : Routes
+    data class Perfil(val abrirEnAmigos: Boolean = false) : Routes
 
     @Serializable
     data object CrearEvento : Routes
@@ -1220,12 +1226,13 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
         }
         viewModelScope.launch {
             _cargando.value = true
-            _mensajeError.value = null
+            limpiarError()
             try {
                 val respuesta = repository.verificarCuenta(correo, codigo.trim())
                 if (respuesta.isSuccessful && respuesta.body()?.token != null) {
                     val body = respuesta.body()!!
                     _correoPendienteVerificacion.value = null
+                    limpiarError()
                     repository.guardarSesion(
                         token = body.token!!,
                         usuarioId = body.usuarioId ?: -1L,
@@ -1291,6 +1298,8 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun cerrarSesion() {
+        _correoPendienteVerificacion.value = null
+        limpiarError()
         repository.cerrarSesion()
         _sesionIniciada.value = false
     }
@@ -1311,8 +1320,10 @@ package com.example.deporteamatchfrontend.screen.auth
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.Lock
@@ -1349,6 +1360,8 @@ fun LoginScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
+                .imePadding()
+                .verticalScroll(rememberScrollState())
                 .padding(24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
@@ -1561,6 +1574,8 @@ fun RegistroScreen(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(padding)
+                    .imePadding()
+                    .verticalScroll(rememberScrollState())
                     .padding(24.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center
@@ -1631,8 +1646,9 @@ fun RegistroScreen(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(padding)
-                    .padding(20.dp)
-                    .verticalScroll(rememberScrollState()),
+                    .imePadding()
+                    .verticalScroll(rememberScrollState())
+                    .padding(20.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 OutlinedTextField(
@@ -1771,6 +1787,8 @@ fun RegistroScreen(
                 }) {
                     Text("Ya tengo cuenta Â· Volver al inicio")
                 }
+
+                Spacer(modifier = Modifier.height(16.dp))
             }
         }
     }
@@ -1833,18 +1851,14 @@ private fun String.normalizarBusqueda(): String {
         .replace("\\p{InCombiningDiacriticalMarks}+".toRegex(), "")
 }
 
-/**
- * Construye una direcciÃ³n completa combinando el texto del usuario con
- * todos los metadatos de Geocoder (pedanÃ­a, municipio, cÃ³digo postal, regiÃ³n).
- */
 private fun construirUbicacionEnriquecida(textoUsuario: String, dir: Address): String {
     val base = textoUsuario.trim()
     val partesExtra = listOfNotNull(
-        dir.subLocality,     // PedanÃ­a / barrio
-        dir.locality,        // Municipio / ciudad
-        dir.postalCode,      // CÃ³digo postal
-        dir.subAdminArea,    // Provincia / comarca
-        dir.adminArea        // RegiÃ³n / Comunidad AutÃ³noma
+        dir.subLocality,
+        dir.locality,
+        dir.postalCode,
+        dir.subAdminArea,
+        dir.adminArea
     ).map { it.trim() }.filter { it.isNotBlank() }.distinct()
 
     if (base.isBlank()) {
@@ -1985,8 +1999,9 @@ fun CrearEditarEventoScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
-                .padding(16.dp)
-                .verticalScroll(rememberScrollState()),
+                .imePadding()
+                .verticalScroll(rememberScrollState())
+                .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             OutlinedTextField(
@@ -2220,7 +2235,6 @@ fun CrearEditarEventoScreen(
                 }
             }
 
-            // Ãšnico campo inteligente de punto de encuentro
             OutlinedTextField(
                 value = ubicacion,
                 onValueChange = {
@@ -2368,6 +2382,8 @@ fun CrearEditarEventoScreen(
                     fontWeight = FontWeight.Bold
                 )
             }
+
+            Spacer(modifier = Modifier.height(16.dp))
         }
     }
 
@@ -2584,8 +2600,9 @@ fun DetalleEventoScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
-                .padding(16.dp)
-                .verticalScroll(scrollState),
+                .imePadding()
+                .verticalScroll(scrollState)
+                .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             if (!evento.avisoCambio.isNullOrEmpty()) {
@@ -3552,6 +3569,7 @@ fun ExplorarEventosScreen(
     eventosViewModel: EventosViewModel,
     notificaciones: List<String> = emptyList(),
     onPulsarNotificacion: ((String) -> Unit)? = null,
+    onCerrarSesion: (() -> Unit)? = null,
     onAbrirDetalle: (Evento) -> Unit,
     onIrACrearEvento: () -> Unit
 ) {
@@ -3654,19 +3672,20 @@ fun ExplorarEventosScreen(
     Scaffold(
         topBar = {
             DeportEATopBar(
-                titulo = "Explorar Actividades",
+                titulo = "Explorar",
                 notificaciones = notificaciones,
-                onPulsarNotificacion = onPulsarNotificacion
+                onPulsarNotificacion = onPulsarNotificacion,
+                onCerrarSesion = onCerrarSesion
             )
         },
         floatingActionButton = {
-            FloatingActionButton(
+            ExtendedFloatingActionButton(
                 onClick = onIrACrearEvento,
                 containerColor = MaterialTheme.colorScheme.secondary,
-                contentColor = MaterialTheme.colorScheme.onSecondary
-            ) {
-                Icon(Icons.Default.Add, contentDescription = "Publicar nuevo evento")
-            }
+                contentColor = MaterialTheme.colorScheme.onSecondary,
+                icon = { Icon(Icons.Default.Add, contentDescription = "Crear nuevo evento") },
+                text = { Text("Crear evento", fontWeight = FontWeight.Bold) }
+            )
         }
     ) { padding ->
         Column(
@@ -3748,7 +3767,7 @@ fun ExplorarEventosScreen(
             } else if (eventosFiltrados.isEmpty()) {
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     Text(
-                        text = "No hay eventos disponibles con esos filtros.\nÂ¡Pulsa + para crear el primero!",
+                        text = "No hay eventos disponibles con esos filtros.\nÂ¡Pulsa + Crear evento para publicar el primero!",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -3756,7 +3775,7 @@ fun ExplorarEventosScreen(
             } else {
                 LazyColumn(
                     verticalArrangement = Arrangement.spacedBy(10.dp),
-                    contentPadding = PaddingValues(bottom = 80.dp)
+                    contentPadding = PaddingValues(bottom = 88.dp)
                 ) {
                     items(eventosFiltrados) { evento ->
                         TarjetaEvento(evento = evento, onClick = { onAbrirDetalle(evento) })
@@ -3843,6 +3862,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material3.*
@@ -3900,7 +3920,9 @@ fun MisActividadesScreen(
     eventosViewModel: EventosViewModel,
     notificaciones: List<String> = emptyList(),
     onPulsarNotificacion: ((String) -> Unit)? = null,
-    onAbrirDetalle: (Evento) -> Unit
+    onCerrarSesion: (() -> Unit)? = null,
+    onAbrirDetalle: (Evento) -> Unit,
+    onIrACrearEvento: () -> Unit
 ) {
     val misReservas by eventosViewModel.misReservas.collectAsState()
     val misEventosCreados by eventosViewModel.misEventosCreados.collectAsState()
@@ -3917,9 +3939,19 @@ fun MisActividadesScreen(
     Scaffold(
         topBar = {
             DeportEATopBar(
-                titulo = "Mis Actividades",
+                titulo = "Mis Eventos",
                 notificaciones = notificaciones,
-                onPulsarNotificacion = onPulsarNotificacion
+                onPulsarNotificacion = onPulsarNotificacion,
+                onCerrarSesion = onCerrarSesion
+            )
+        },
+        floatingActionButton = {
+            ExtendedFloatingActionButton(
+                onClick = onIrACrearEvento,
+                containerColor = MaterialTheme.colorScheme.secondary,
+                contentColor = MaterialTheme.colorScheme.onSecondary,
+                icon = { Icon(Icons.Default.Add, contentDescription = "Crear nuevo evento") },
+                text = { Text("Crear evento", fontWeight = FontWeight.Bold) }
             )
         }
     ) { padding ->
@@ -3964,14 +3996,14 @@ fun MisActividadesScreen(
                     text = if (pestanaSeleccionada == 0)
                         "No tienes reservas ni solicitudes activas actualmente."
                     else
-                        "AÃºn no has organizado ningÃºn evento.",
+                        "AÃºn no has organizado ningÃºn evento. Â¡Pulsa + Crear evento!",
                     modifier = Modifier.padding(16.dp)
                 )
             } else {
                 LazyColumn(
                     modifier = Modifier.padding(horizontal = 16.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
-                    contentPadding = PaddingValues(bottom = 20.dp)
+                    contentPadding = PaddingValues(bottom = 88.dp)
                 ) {
                     item {
                         Text(
@@ -4159,7 +4191,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ExitToApp
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -4184,6 +4215,7 @@ import kotlinx.coroutines.launch
 @Composable
 fun PerfilScreen(
     perfilViewModel: PerfilViewModel,
+    abrirEnAmigos: Boolean = false,
     onPulsarNotificacion: ((String) -> Unit)? = null,
     onVerPerfilUsuario: ((Long) -> Unit)? = null,
     navigateToLogin: () -> Unit
@@ -4233,7 +4265,7 @@ fun PerfilScreen(
 
     var avisosExpandidos by remember { mutableStateOf(false) }
     var valoracionesExpandidas by remember { mutableStateOf(false) }
-    var amigosExpandidos by remember { mutableStateOf(false) }
+    var amigosExpandidos by remember(abrirEnAmigos) { mutableStateOf(abrirEnAmigos) }
     var confirmarEliminarCuenta by remember { mutableStateOf(false) }
 
     val selectorGaleria = rememberLauncherForActivityResult(
@@ -4260,27 +4292,13 @@ fun PerfilScreen(
             DeportEATopBar(
                 titulo = "Mi Perfil",
                 notificaciones = avisos,
-                onPulsarNotificacion = onPulsarNotificacion,
-                acciones = {
-                    TextButton(
-                        onClick = navigateToLogin,
-                        contentPadding = PaddingValues(horizontal = 8.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ExitToApp,
-                            contentDescription = "Cerrar sesiÃ³n",
-                            tint = MaterialTheme.colorScheme.error,
-                            modifier = Modifier.size(20.dp)
-                        )
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text(
-                            text = "Cerrar sesiÃ³n",
-                            color = MaterialTheme.colorScheme.error,
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.Bold
-                        )
+                onPulsarNotificacion = { aviso ->
+                    if (aviso.startsWith("ðŸ¤")) {
+                        amigosExpandidos = true
                     }
-                }
+                    onPulsarNotificacion?.invoke(aviso)
+                },
+                onCerrarSesion = navigateToLogin
             )
         }
     ) { padding ->
@@ -4288,8 +4306,9 @@ fun PerfilScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
-                .padding(16.dp)
-                .verticalScroll(rememberScrollState()),
+                .imePadding()
+                .verticalScroll(rememberScrollState())
+                .padding(16.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Box(
@@ -4392,18 +4411,18 @@ fun PerfilScreen(
                 }
             }
 
-            // Desplegable plegable de avisos
+            // Desplegable plegable de avisos clicables
             if (avisos.isNotEmpty()) {
                 Spacer(modifier = Modifier.height(10.dp))
                 Card(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable { avisosExpandidos = !avisosExpandidos },
+                    modifier = Modifier.fillMaxWidth(),
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer)
                 ) {
                     Column(modifier = Modifier.padding(12.dp)) {
                         Row(
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { avisosExpandidos = !avisosExpandidos },
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
@@ -4423,8 +4442,34 @@ fun PerfilScreen(
                         }
                         if (avisosExpandidos) {
                             Spacer(modifier = Modifier.height(8.dp))
-                            avisos.forEach { aviso ->
-                                Text("â€¢ $aviso", style = MaterialTheme.typography.bodySmall)
+                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                avisos.forEach { aviso ->
+                                    Surface(
+                                        shape = RoundedCornerShape(8.dp),
+                                        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.75f),
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clickable {
+                                                if (aviso.startsWith("ðŸ¤")) {
+                                                    amigosExpandidos = true
+                                                }
+                                                onPulsarNotificacion?.invoke(aviso)
+                                            }
+                                    ) {
+                                        Column(modifier = Modifier.padding(8.dp)) {
+                                            Text(
+                                                text = aviso,
+                                                style = MaterialTheme.typography.bodySmall
+                                            )
+                                            Text(
+                                                text = "Toca para ir al aviso",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.primary,
+                                                fontWeight = FontWeight.SemiBold
+                                            )
+                                        }
+                                    }
+                                }
                             }
                         }
                     }
@@ -4762,6 +4807,8 @@ fun PerfilScreen(
                 Spacer(modifier = Modifier.width(6.dp))
                 Text("Eliminar mi cuenta")
             }
+
+            Spacer(modifier = Modifier.height(16.dp))
         }
     }
 
@@ -5022,8 +5069,9 @@ fun PerfilPublicoScreen(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(padding)
-                    .padding(16.dp)
-                    .verticalScroll(rememberScrollState()),
+                    .imePadding()
+                    .verticalScroll(rememberScrollState())
+                    .padding(16.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
@@ -5353,6 +5401,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.ExitToApp
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material3.*
@@ -5364,6 +5413,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.deporteamatchfrontend.R
 
@@ -5375,6 +5425,7 @@ fun DeportEATopBar(
     notificaciones: List<String> = emptyList(),
     mostrarCampanita: Boolean = true,
     onPulsarNotificacion: ((String) -> Unit)? = null,
+    onCerrarSesion: (() -> Unit)? = null,
     acciones: @Composable RowScope.() -> Unit = {}
 ) {
     val context = LocalContext.current
@@ -5406,21 +5457,22 @@ fun DeportEATopBar(
         title = {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Image(
                     painter = painterResource(id = R.drawable.icono_deportea),
                     contentDescription = "Logotipo DeportEA Match",
                     contentScale = ContentScale.Fit,
                     modifier = Modifier
-                        .size(38.dp)
+                        .size(34.dp)
                         .clip(RoundedCornerShape(8.dp))
                 )
                 Text(
                     text = titulo,
-                    style = MaterialTheme.typography.titleLarge,
+                    style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
-                    maxLines = 1
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
         },
@@ -5436,6 +5488,27 @@ fun DeportEATopBar(
         },
         actions = {
             acciones()
+            if (onCerrarSesion != null) {
+                TextButton(
+                    onClick = onCerrarSesion,
+                    contentPadding = PaddingValues(horizontal = 6.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.ExitToApp,
+                        contentDescription = "Cerrar sesiÃ³n",
+                        tint = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.size(19.dp)
+                    )
+                    Spacer(modifier = Modifier.width(3.dp))
+                    Text(
+                        text = "Cerrar sesiÃ³n",
+                        color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1
+                    )
+                }
+            }
             if (mostrarCampanita) {
                 val hayNuevas = sinLeer.isNotEmpty()
                 IconButton(onClick = { mostrarPanelAvisos = true }) {
@@ -5466,46 +5539,68 @@ fun DeportEATopBar(
     )
 
     if (mostrarPanelAvisos) {
-        val avisosVisibles = sinLeer.toList()
+        val avisosRecientes = notificaciones.asReversed()
         AlertDialog(
             onDismissRequest = {
-                marcarComoLeidas(avisosVisibles)
+                marcarComoLeidas(sinLeer)
                 mostrarPanelAvisos = false
             },
             title = { Text("Avisos y Actividad") },
             text = {
-                if (avisosVisibles.isEmpty()) {
+                if (avisosRecientes.isEmpty()) {
                     Text(
-                        text = "No tienes notificaciones nuevas.",
+                        text = "No tienes notificaciones recientes.",
                         style = MaterialTheme.typography.bodyMedium
                     )
                 } else {
                     Column(
                         modifier = Modifier
-                            .heightIn(max = 320.dp)
+                            .heightIn(max = 340.dp)
                             .verticalScroll(rememberScrollState()),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        avisosVisibles.forEach { aviso ->
+                        avisosRecientes.forEach { aviso ->
+                            val esNuevo = aviso !in leidas
                             Surface(
                                 shape = RoundedCornerShape(10.dp),
-                                color = MaterialTheme.colorScheme.surfaceVariant,
+                                color = if (esNuevo) {
+                                    MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
+                                } else {
+                                    MaterialTheme.colorScheme.surfaceVariant
+                                },
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .clickable {
-                                        marcarComoLeidas(avisosVisibles)
+                                        marcarComoLeidas(sinLeer)
                                         mostrarPanelAvisos = false
                                         onPulsarNotificacion?.invoke(aviso)
                                     }
                             ) {
                                 Column(modifier = Modifier.padding(10.dp)) {
-                                    Text(
-                                        text = aviso,
-                                        style = MaterialTheme.typography.bodySmall
-                                    )
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(
+                                            text = aviso,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            fontWeight = if (esNuevo) FontWeight.SemiBold else FontWeight.Normal,
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                        if (esNuevo) {
+                                            Spacer(modifier = Modifier.width(6.dp))
+                                            Text(
+                                                text = "Nuevo",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.error,
+                                                fontWeight = FontWeight.Bold
+                                            )
+                                        }
+                                    }
                                     Spacer(modifier = Modifier.height(4.dp))
                                     Text(
-                                        text = "Toca para ir al comentario en el evento",
+                                        text = "Toca para ir al aviso",
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.primary,
                                         fontWeight = FontWeight.SemiBold
@@ -5518,7 +5613,7 @@ fun DeportEATopBar(
             },
             confirmButton = {
                 TextButton(onClick = {
-                    marcarComoLeidas(avisosVisibles)
+                    marcarComoLeidas(sinLeer)
                     mostrarPanelAvisos = false
                 }) {
                     Text("Cerrar")
@@ -6230,7 +6325,8 @@ val VerdeDeporteOscuro = Color(0xFF1B5E20)
 val CoralAcentoLogo = Color(0xFFC65127)
 val CoralAcentoClaro = Color(0xFFFFDBD0)
 
-val FondoClaro = Color(0xFFF7F9FC)
+// Blanco puro igual al fondo del icono/logo para evitar saltos visuales
+val FondoClaro = Color(0xFFFFFFFF)
 val SuperficieClara = Color(0xFFFFFFFF)
 val FondoOscuro = Color(0xFF111418)
 val SuperficieOscura = Color(0xFF1A1F26)

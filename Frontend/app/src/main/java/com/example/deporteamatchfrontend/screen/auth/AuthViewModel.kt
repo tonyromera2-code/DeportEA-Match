@@ -124,12 +124,13 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
         }
         viewModelScope.launch {
             _cargando.value = true
-            _mensajeError.value = null
+            limpiarError()
             try {
                 val respuesta = repository.verificarCuenta(correo, codigo.trim())
                 if (respuesta.isSuccessful && respuesta.body()?.token != null) {
                     val body = respuesta.body()!!
                     _correoPendienteVerificacion.value = null
+                    limpiarError()
                     repository.guardarSesion(
                         token = body.token!!,
                         usuarioId = body.usuarioId ?: -1L,
@@ -195,6 +196,8 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun cerrarSesion() {
+        _correoPendienteVerificacion.value = null
+        limpiarError()
         repository.cerrarSesion()
         _sesionIniciada.value = false
     }

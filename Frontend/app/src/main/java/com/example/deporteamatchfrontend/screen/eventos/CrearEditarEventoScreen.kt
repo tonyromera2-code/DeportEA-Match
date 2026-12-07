@@ -52,18 +52,14 @@ private fun String.normalizarBusqueda(): String {
         .replace("\\p{InCombiningDiacriticalMarks}+".toRegex(), "")
 }
 
-/**
- * Construye una dirección completa combinando el texto del usuario con
- * todos los metadatos de Geocoder (pedanía, municipio, código postal, región).
- */
 private fun construirUbicacionEnriquecida(textoUsuario: String, dir: Address): String {
     val base = textoUsuario.trim()
     val partesExtra = listOfNotNull(
-        dir.subLocality,     // Pedanía / barrio
-        dir.locality,        // Municipio / ciudad
-        dir.postalCode,      // Código postal
-        dir.subAdminArea,    // Provincia / comarca
-        dir.adminArea        // Región / Comunidad Autónoma
+        dir.subLocality,
+        dir.locality,
+        dir.postalCode,
+        dir.subAdminArea,
+        dir.adminArea
     ).map { it.trim() }.filter { it.isNotBlank() }.distinct()
 
     if (base.isBlank()) {
@@ -204,8 +200,9 @@ fun CrearEditarEventoScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
-                .padding(16.dp)
-                .verticalScroll(rememberScrollState()),
+                .imePadding()
+                .verticalScroll(rememberScrollState())
+                .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             OutlinedTextField(
@@ -439,7 +436,6 @@ fun CrearEditarEventoScreen(
                 }
             }
 
-            // Único campo inteligente de punto de encuentro
             OutlinedTextField(
                 value = ubicacion,
                 onValueChange = {
@@ -587,6 +583,8 @@ fun CrearEditarEventoScreen(
                     fontWeight = FontWeight.Bold
                 )
             }
+
+            Spacer(modifier = Modifier.height(16.dp))
         }
     }
 

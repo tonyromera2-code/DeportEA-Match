@@ -18,7 +18,7 @@ sealed interface Routes : NavKey {
     data object MisActividades : Routes
 
     @Serializable
-    data object Perfil : Routes
+    data class Perfil(val abrirEnAmigos: Boolean = false) : Routes
 
     @Serializable
     data object CrearEvento : Routes

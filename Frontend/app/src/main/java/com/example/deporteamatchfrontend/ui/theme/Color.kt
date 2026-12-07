@@ -14,7 +14,8 @@ val VerdeDeporteOscuro = Color(0xFF1B5E20)
 val CoralAcentoLogo = Color(0xFFC65127)
 val CoralAcentoClaro = Color(0xFFFFDBD0)
 
-val FondoClaro = Color(0xFFF7F9FC)
+// Blanco puro igual al fondo del icono/logo para evitar saltos visuales
+val FondoClaro = Color(0xFFFFFFFF)
 val SuperficieClara = Color(0xFFFFFFFF)
 val FondoOscuro = Color(0xFF111418)
 val SuperficieOscura = Color(0xFF1A1F26)

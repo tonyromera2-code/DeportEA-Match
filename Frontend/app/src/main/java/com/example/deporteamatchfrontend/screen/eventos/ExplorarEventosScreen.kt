@@ -100,6 +100,7 @@ fun ExplorarEventosScreen(
     eventosViewModel: EventosViewModel,
     notificaciones: List<String> = emptyList(),
     onPulsarNotificacion: ((String) -> Unit)? = null,
+    onCerrarSesion: (() -> Unit)? = null,
     onAbrirDetalle: (Evento) -> Unit,
     onIrACrearEvento: () -> Unit
 ) {
@@ -202,19 +203,20 @@ fun ExplorarEventosScreen(
     Scaffold(
         topBar = {
             DeportEATopBar(
-                titulo = "Explorar Actividades",
+                titulo = "Explorar",
                 notificaciones = notificaciones,
-                onPulsarNotificacion = onPulsarNotificacion
+                onPulsarNotificacion = onPulsarNotificacion,
+                onCerrarSesion = onCerrarSesion
             )
         },
         floatingActionButton = {
-            FloatingActionButton(
+            ExtendedFloatingActionButton(
                 onClick = onIrACrearEvento,
                 containerColor = MaterialTheme.colorScheme.secondary,
-                contentColor = MaterialTheme.colorScheme.onSecondary
-            ) {
-                Icon(Icons.Default.Add, contentDescription = "Publicar nuevo evento")
-            }
+                contentColor = MaterialTheme.colorScheme.onSecondary,
+                icon = { Icon(Icons.Default.Add, contentDescription = "Crear nuevo evento") },
+                text = { Text("Crear evento", fontWeight = FontWeight.Bold) }
+            )
         }
     ) { padding ->
         Column(
@@ -296,7 +298,7 @@ fun ExplorarEventosScreen(
             } else if (eventosFiltrados.isEmpty()) {
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     Text(
-                        text = "No hay eventos disponibles con esos filtros.\n¡Pulsa + para crear el primero!",
+                        text = "No hay eventos disponibles con esos filtros.\n¡Pulsa + Crear evento para publicar el primero!",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -304,7 +306,7 @@ fun ExplorarEventosScreen(
             } else {
                 LazyColumn(
                     verticalArrangement = Arrangement.spacedBy(10.dp),
-                    contentPadding = PaddingValues(bottom = 80.dp)
+                    contentPadding = PaddingValues(bottom = 88.dp)
                 ) {
                     items(eventosFiltrados) { evento ->
                         TarjetaEvento(evento = evento, onClick = { onAbrirDetalle(evento) })

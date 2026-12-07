@@ -8,6 +8,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material3.*
@@ -65,7 +66,9 @@ fun MisActividadesScreen(
     eventosViewModel: EventosViewModel,
     notificaciones: List<String> = emptyList(),
     onPulsarNotificacion: ((String) -> Unit)? = null,
-    onAbrirDetalle: (Evento) -> Unit
+    onCerrarSesion: (() -> Unit)? = null,
+    onAbrirDetalle: (Evento) -> Unit,
+    onIrACrearEvento: () -> Unit
 ) {
     val misReservas by eventosViewModel.misReservas.collectAsState()
     val misEventosCreados by eventosViewModel.misEventosCreados.collectAsState()
@@ -82,9 +85,19 @@ fun MisActividadesScreen(
     Scaffold(
         topBar = {
             DeportEATopBar(
-                titulo = "Mis Actividades",
+                titulo = "Mis Eventos",
                 notificaciones = notificaciones,
-                onPulsarNotificacion = onPulsarNotificacion
+                onPulsarNotificacion = onPulsarNotificacion,
+                onCerrarSesion = onCerrarSesion
+            )
+        },
+        floatingActionButton = {
+            ExtendedFloatingActionButton(
+                onClick = onIrACrearEvento,
+                containerColor = MaterialTheme.colorScheme.secondary,
+                contentColor = MaterialTheme.colorScheme.onSecondary,
+                icon = { Icon(Icons.Default.Add, contentDescription = "Crear nuevo evento") },
+                text = { Text("Crear evento", fontWeight = FontWeight.Bold) }
             )
         }
     ) { padding ->
@@ -129,14 +142,14 @@ fun MisActividadesScreen(
                     text = if (pestanaSeleccionada == 0)
                         "No tienes reservas ni solicitudes activas actualmente."
                     else
-                        "Aún no has organizado ningún evento.",
+                        "Aún no has organizado ningún evento. ¡Pulsa + Crear evento!",
                     modifier = Modifier.padding(16.dp)
                 )
             } else {
                 LazyColumn(
                     modifier = Modifier.padding(horizontal = 16.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
-                    contentPadding = PaddingValues(bottom = 20.dp)
+                    contentPadding = PaddingValues(bottom = 88.dp)
                 ) {
                     item {
                         Text(
