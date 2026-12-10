@@ -273,6 +273,12 @@ public class ServicioUsuario {
             }
         }
 
+        for (var msgMuro : repositorioMensajeAmigo.findByDestinatarioIdOrderByFechaAsc(usuario.getId())) {
+            if (msgMuro.getAutor() != null && !msgMuro.getAutor().getId().equals(usuario.getId())) {
+                notificaciones.add("📝 " + msgMuro.getAutor().getNombre() + " ha escrito en tu muro: " + msgMuro.getTexto());
+            }
+        }
+
         Map<String, Object> resumen = new HashMap<>();
         resumen.put("eventosCreados", creados.size());
         resumen.put("eventosCreadosAbiertos", creadosAbiertos);

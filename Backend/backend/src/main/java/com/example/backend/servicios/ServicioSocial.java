@@ -7,6 +7,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.*;
 
 /**
@@ -19,6 +20,8 @@ import java.util.*;
 @Service
 @Transactional
 public class ServicioSocial {
+
+    private static final ZoneId ZONA_HORARIA = ZoneId.of("Europe/Madrid");
 
     @Autowired
     private RepositorioUsuario repositorioUsuario;
@@ -37,6 +40,10 @@ public class ServicioSocial {
 
     @Autowired
     private RepositorioMensajeAmigo repositorioMensajeAmigo;
+
+    private LocalDateTime ahoraMadrid() {
+        return LocalDateTime.now(ZONA_HORARIA);
+    }
 
     /**
      * Construye la ficha pública de un usuario incluyendo sus estadísticas deportivas,
@@ -101,10 +108,10 @@ public class ServicioSocial {
             for (MensajeAmigo m : repositorioMensajeAmigo.findByDestinatarioIdOrderByFechaAsc(objetivoId)) {
                 Map<String, Object> msg = new HashMap<>();
                 msg.put("id", m.getId());
-                msg.put("autorId", m.getAutor().getId());
-                msg.put("autorNombre", m.getAutor().getNombre());
+                msg.put("autorId", m.getAutor() != null ? m.getAutor().getId() : null);
+                msg.put("autorNombre", m.getAutor() != null ? m.getAutor().getNombre() : "Deportista");
                 msg.put("texto", m.getTexto());
-                msg.put("fecha", m.getFecha().toString());
+                msg.put("fecha", m.getFecha() != null ? m.getFecha().toString() : "");
                 mensajesMuro.add(msg);
             }
         }
@@ -161,7 +168,7 @@ public class ServicioSocial {
         nueva.setSolicitante(actual);
         nueva.setReceptor(receptor);
         nueva.setEstado("PENDIENTE");
-        nueva.setFechaSolicitud(LocalDateTime.now());
+        nueva.setFechaSolicitud(ahoraMadrid());
         repositorioAmistad.save(nueva);
 
         return Map.of("mensaje", "Solicitud de amistad enviada");
@@ -255,7 +262,7 @@ public class ServicioSocial {
      * @param correoActual   correo del autor del mensaje
      * @param destinatarioId identificador del dueño del muro
      * @param texto          contenido del mensaje
-     * @return confirmación de publicación
+     * @return datos del comentario publicado
      */
     public Map<String, Object> publicarEnMuro(String correoActual, Long destinatarioId, String texto) {
         if (texto == null || texto.trim().isEmpty()) {
@@ -278,9 +285,40 @@ public class ServicioSocial {
         msg.setAutor(actual);
         msg.setDestinatario(destinatario);
         msg.setTexto(texto.trim());
-        msg.setFecha(LocalDateTime.now());
-        repositorioMensajeAmigo.save(msg);
+        msg.setFecha(ahoraMadrid());
+        MensajeAmigo guardado = repositorioMensajeAmigo.save(msg);
 
-        return Map.of("mensaje", "Comentario publicado");
+        Map<String, Object> respuesta = new HashMap<>();
+        respuesta.put("mensaje", "Comentario publicado");
+        respuesta.put("id", guardado.getId());
+        respuesta.put("autorId", actual.getId());
+        respuesta.put("autorNombre", actual.getNombre());
+        respuesta.put("texto", guardado.getTexto());
+        respuesta.put("fecha", guardado.getFecha().toString());
+        return respuesta;
+    }
+
+    /**
+     * Elimina un mensaje del muro si el solicitante es el autor del mensaje o el propietario del perfil (RF 13).
+     *
+     * @param correoActual correo del usuario autenticado
+     * @param mensajeId    identificador del mensaje en el muro
+     * @return confirmación de eliminación
+     */
+    public Map<String, Object> eliminarMensajeMuro(String correoActual, Long mensajeId) {
+        Usuario actual = repositorioUsuario.findByCorreo(correoActual)
+                .orElseThrow(() -> new RuntimeException("Usuario no encontrado"));
+        MensajeAmigo msg = repositorioMensajeAmigo.findById(mensajeId)
+                .orElseThrow(() -> new RuntimeException("Comentario no encontrado"));
+
+        boolean esAutor = msg.getAutor() != null && msg.getAutor().getId().equals(actual.getId());
+        boolean esDuenoMuro = msg.getDestinatario() != null && msg.getDestinatario().getId().equals(actual.getId());
+
+        if (!esAutor && !esDuenoMuro) {
+            throw new RuntimeException("No tienes permiso para eliminar este comentario");
+        }
+
+        repositorioMensajeAmigo.delete(msg);
+        return Map.of("mensaje", "Comentario eliminado");
     }
 }

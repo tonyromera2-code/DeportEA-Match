@@ -198,6 +198,12 @@ interface ApiInterface {
         @Body cuerpo: Map<String, String>
     ): Response<Any>
 
+    @DELETE("api/social/muro/{mensajeId}")
+    suspend fun eliminarMensajeMuro(
+        @Header("Authorization") token: String,
+        @Path("mensajeId") mensajeId: Long
+    ): Response<Any>
+
     // Conexión con la API desplegada en Render bajo HTTPS (RNF 2 / RNF 7)
     companion object {
         const val BASE_URL = "https://deportea-match-backend.onrender.com/"

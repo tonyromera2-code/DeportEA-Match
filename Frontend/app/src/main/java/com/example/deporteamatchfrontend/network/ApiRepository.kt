@@ -157,4 +157,8 @@ class ApiRepository(context: Context) {
     suspend fun publicarEnMuro(destinatarioId: Long, texto: String): Response<Any> {
         return apiInterface.publicarEnMuro(bearerToken(), destinatarioId, mapOf("texto" to texto))
     }
+
+    suspend fun eliminarMensajeMuro(mensajeId: Long): Response<Any> {
+        return apiInterface.eliminarMensajeMuro(bearerToken(), mensajeId)
+    }
 }

@@ -3,6 +3,7 @@ package com.example.deporteamatchfrontend.screen.social
 import android.app.Application
 import android.util.Base64
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -27,7 +28,9 @@ import com.example.deporteamatchfrontend.repository.ApiRepository
 import com.example.deporteamatchfrontend.ui.components.DeportEATopBar
 import com.example.deporteamatchfrontend.ui.components.ListaDeportesPerfilCard
 import com.example.deporteamatchfrontend.ui.components.parsearBiografiaADeportes
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import org.json.JSONObject
 
 /**
  * Pantalla del perfil público de otro deportista: muestra su foto, nivel,
@@ -42,33 +45,51 @@ fun PerfilPublicoScreen(
     onMarcarNotificacionLeida: ((String) -> Unit)? = null,
     onMarcarTodasLeidas: (() -> Unit)? = null,
     onPulsarNotificacion: ((String) -> Unit)? = null,
+    onVerPerfilUsuario: ((Long) -> Unit)? = null,
     onVolver: () -> Unit
 ) {
     val context = LocalContext.current
     val repository = remember { ApiRepository(context.applicationContext as Application) }
+    val miUsuarioId = remember { repository.obtenerUsuarioIdActual() }
     val scope = rememberCoroutineScope()
+    val scrollState = rememberScrollState()
 
     var perfil by remember { mutableStateOf<PerfilPublico?>(null) }
     var cargando by remember { mutableStateOf(true) }
     var avisoAccion by remember { mutableStateOf<String?>(null) }
+    var errorMuro by remember { mutableStateOf<String?>(null) }
+    var enviandoMensaje by remember { mutableStateOf(false) }
     var nuevoMensajeMuro by remember { mutableStateOf("") }
+
+    suspend fun recargarSilencioso() {
+        try {
+            val res = repository.obtenerPerfilPublico(usuarioId)
+            if (res.isSuccessful && res.body() != null) {
+                perfil = res.body()
+            }
+        } catch (_: Exception) { }
+    }
 
     fun recargar() {
         scope.launch {
-            cargando = true
+            if (perfil == null) cargando = true
             try {
-                val res = repository.obtenerPerfilPublico(usuarioId)
-                if (res.isSuccessful) {
-                    perfil = res.body()
-                }
-            } catch (_: Exception) { } finally {
+                recargarSilencioso()
+            } finally {
                 cargando = false
             }
         }
     }
 
+    // Carga inicial y refresco automático cada 5s para ver comentarios nuevos en tiempo real
     LaunchedEffect(usuarioId) {
-        recargar()
+        cargando = true
+        recargarSilencioso()
+        cargando = false
+        while (true) {
+            delay(5_000)
+            recargarSilencioso()
+        }
     }
 
     Scaffold(
@@ -105,7 +126,7 @@ fun PerfilPublicoScreen(
                     .fillMaxSize()
                     .padding(padding)
                     .imePadding()
-                    .verticalScroll(rememberScrollState())
+                    .verticalScroll(scrollState)
                     .padding(16.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -291,11 +312,11 @@ fun PerfilPublicoScreen(
                     }
                 }
 
-                // Muro de comentarios entre amigos
+                // Muro de comentarios entre amigos (RF 13)
+                HorizontalDivider()
                 if (p.estadoAmistad == "AMIGOS" || p.estadoAmistad == "YO") {
-                    HorizontalDivider()
                     Text(
-                        text = "Muro de comentarios (${p.mensajesMuro.orEmpty().size})",
+                        text = "Tablón de comentarios (${p.mensajesMuro.orEmpty().size})",
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                         modifier = Modifier.fillMaxWidth()
@@ -303,13 +324,17 @@ fun PerfilPublicoScreen(
                     val mensajes = p.mensajesMuro.orEmpty()
                     if (mensajes.isEmpty()) {
                         Text(
-                            text = "Aún no hay mensajes en este muro. ¡Saluda a tu amigo!",
+                            text = if (p.estadoAmistad == "YO")
+                                "Aún no hay mensajes en tu tablón. ¡Escribe el primero!"
+                            else
+                                "Aún no hay mensajes en este tablón. ¡Saluda a tu amigo!",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.fillMaxWidth()
                         )
                     } else {
                         mensajes.forEach { m ->
+                            val puedeBorrar = m.id != null && (m.autorId == miUsuarioId || p.estadoAmistad == "YO")
                             Card(
                                 modifier = Modifier.fillMaxWidth(),
                                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
@@ -317,24 +342,61 @@ fun PerfilPublicoScreen(
                                 Column(modifier = Modifier.padding(10.dp)) {
                                     Row(
                                         modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.SpaceBetween
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         Text(
                                             text = m.autorNombre ?: "Amigo",
                                             fontWeight = FontWeight.Bold,
                                             style = MaterialTheme.typography.labelMedium,
-                                            color = MaterialTheme.colorScheme.primary
+                                            color = MaterialTheme.colorScheme.primary,
+                                            modifier = Modifier.clickable(
+                                                enabled = m.autorId != null && m.autorId != usuarioId
+                                            ) {
+                                                m.autorId?.let { onVerPerfilUsuario?.invoke(it) }
+                                            }
                                         )
-                                        Text(
-                                            text = m.fecha?.replace("T", " ")?.take(16) ?: "",
-                                            style = MaterialTheme.typography.labelSmall
-                                        )
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            Text(
+                                                text = m.fecha?.replace("T", " ")?.take(16) ?: "",
+                                                style = MaterialTheme.typography.labelSmall
+                                            )
+                                            if (puedeBorrar) {
+                                                IconButton(
+                                                    onClick = {
+                                                        scope.launch {
+                                                            val resDel = repository.eliminarMensajeMuro(m.id!!)
+                                                            if (resDel.isSuccessful) {
+                                                                recargarSilencioso()
+                                                            }
+                                                        }
+                                                    },
+                                                    modifier = Modifier.size(28.dp)
+                                                ) {
+                                                    Icon(
+                                                        imageVector = Icons.Default.Delete,
+                                                        contentDescription = "Borrar comentario",
+                                                        tint = MaterialTheme.colorScheme.error,
+                                                        modifier = Modifier.size(16.dp)
+                                                    )
+                                                }
+                                            }
+                                        }
                                     }
                                     Spacer(modifier = Modifier.height(4.dp))
                                     Text(m.texto ?: "", style = MaterialTheme.typography.bodyMedium)
                                 }
                             }
                         }
+                    }
+
+                    if (errorMuro != null) {
+                        Text(
+                            text = errorMuro!!,
+                            color = MaterialTheme.colorScheme.error,
+                            style = MaterialTheme.typography.bodySmall,
+                            modifier = Modifier.fillMaxWidth()
+                        )
                     }
 
                     Row(
@@ -344,23 +406,64 @@ fun PerfilPublicoScreen(
                     ) {
                         OutlinedTextField(
                             value = nuevoMensajeMuro,
-                            onValueChange = { nuevoMensajeMuro = it },
-                            placeholder = { Text("Escribe en su muro...") },
+                            onValueChange = {
+                                nuevoMensajeMuro = it
+                                errorMuro = null
+                            },
+                            placeholder = {
+                                Text(if (p.estadoAmistad == "YO") "Escribe en tu tablón..." else "Escribe en su tablón...")
+                            },
                             modifier = Modifier.weight(1f)
                         )
                         IconButton(
-                            enabled = nuevoMensajeMuro.isNotBlank(),
+                            enabled = nuevoMensajeMuro.isNotBlank() && !enviandoMensaje,
                             onClick = {
                                 val txt = nuevoMensajeMuro.trim()
-                                nuevoMensajeMuro = ""
                                 scope.launch {
-                                    val res = repository.publicarEnMuro(usuarioId, txt)
-                                    if (res.isSuccessful) recargar()
+                                    enviandoMensaje = true
+                                    errorMuro = null
+                                    try {
+                                        val res = repository.publicarEnMuro(usuarioId, txt)
+                                        if (res.isSuccessful) {
+                                            nuevoMensajeMuro = ""
+                                            recargarSilencioso()
+                                            delay(100)
+                                            scrollState.animateScrollTo(scrollState.maxValue)
+                                        } else {
+                                            val errJson = res.errorBody()?.string()
+                                            errorMuro = try {
+                                                if (errJson != null) JSONObject(errJson).optString("error", "No se pudo publicar el comentario")
+                                                else "No se pudo publicar el comentario"
+                                            } catch (_: Exception) {
+                                                "No se pudo publicar el comentario"
+                                            }
+                                        }
+                                    } catch (e: Exception) {
+                                        errorMuro = "Error de conexión: ${e.localizedMessage}"
+                                    } finally {
+                                        enviandoMensaje = false
+                                    }
                                 }
                             }
                         ) {
-                            Icon(Icons.AutoMirrored.Filled.Send, contentDescription = "Enviar")
+                            if (enviandoMensaje) {
+                                CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+                            } else {
+                                Icon(Icons.AutoMirrored.Filled.Send, contentDescription = "Enviar")
+                            }
                         }
+                    }
+                } else {
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+                    ) {
+                        Text(
+                            text = "Debes ser amigo de ${p.nombre ?: "este deportista"} para ver y escribir comentarios en su tablón.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(12.dp)
+                        )
                     }
                 }
             }

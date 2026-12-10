@@ -102,9 +102,9 @@ fun NavigationWrapper() {
         // Redirige al usuario a la pantalla y sección concreta cuando pulsa una notificación (RF 10)
         val navegarDesdeNotificacion: (String) -> Unit = { aviso ->
             perfilViewModel.marcarNotificacionComoLeida(aviso)
-            if (aviso.startsWith("🤝")) {
+            if (aviso.startsWith("🤝") || aviso.startsWith("📝")) {
                 backStack.clear()
-                backStack.add(Routes.Perfil(abrirEnAmigos = true))
+                backStack.add(Routes.Perfil(abrirEnAmigos = aviso.startsWith("🤝")))
                 perfilViewModel.cargarDatosPerfil()
             } else {
                 val esComentario = aviso.startsWith("💬")
@@ -313,6 +313,11 @@ fun NavigationWrapper() {
                                         perfilViewModel.marcarTodasComoLeidas()
                                     },
                                     onPulsarNotificacion = navegarDesdeNotificacion,
+                                    onVerPerfilUsuario = { uid ->
+                                        if (uid != ruta.usuarioId) {
+                                            backStack.add(Routes.PerfilPublico(uid))
+                                        }
+                                    },
                                     onVolver = {
                                         if (backStack.size > 1) backStack.removeAt(backStack.lastIndex)
                                     }

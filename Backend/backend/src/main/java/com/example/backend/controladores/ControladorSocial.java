@@ -10,7 +10,7 @@ import java.util.Map;
 
 /**
  * Controlador REST para la capa social de DeportEA Match: consulta de perfiles públicos,
- * envío y respuesta a solicitudes de amistad y escritura en muros personales.
+ * envío y respuesta a solicitudes de amistad y gestión de muros personales.
  *
  * @see "RF12 Red Social de Deportistas y Gestión de Amistades"
  * @see "RF13 Muro Social Privado entre Amigos"
@@ -24,7 +24,11 @@ public class ControladorSocial {
 
     @GetMapping("/perfil/{usuarioId}")
     public ResponseEntity<?> verPerfilPublico(Authentication auth, @PathVariable Long usuarioId) {
-        return ResponseEntity.ok(servicioSocial.obtenerPerfilPublico(auth.getName(), usuarioId));
+        try {
+            return ResponseEntity.ok(servicioSocial.obtenerPerfilPublico(auth.getName(), usuarioId));
+        } catch (RuntimeException e) {
+            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+        }
     }
 
     @GetMapping("/amigos")
@@ -62,9 +66,19 @@ public class ControladorSocial {
     @PostMapping("/muro/{destinatarioId}")
     public ResponseEntity<?> escribirMuro(Authentication auth,
                                           @PathVariable Long destinatarioId,
-                                          @RequestBody Map<String, String> cuerpo) {
+                                          @RequestBody(required = false) Map<String, String> cuerpo) {
         try {
-            return ResponseEntity.ok(servicioSocial.publicarEnMuro(auth.getName(), destinatarioId, cuerpo.get("texto")));
+            String texto = cuerpo != null ? cuerpo.get("texto") : null;
+            return ResponseEntity.ok(servicioSocial.publicarEnMuro(auth.getName(), destinatarioId, texto));
+        } catch (RuntimeException e) {
+            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+        }
+    }
+
+    @DeleteMapping("/muro/{mensajeId}")
+    public ResponseEntity<?> borrarMensajeMuro(Authentication auth, @PathVariable Long mensajeId) {
+        try {
+            return ResponseEntity.ok(servicioSocial.eliminarMensajeMuro(auth.getName(), mensajeId));
         } catch (RuntimeException e) {
             return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
         }
